@@ -9,6 +9,53 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* ---------- تاب النتائج ---------- */
+    .res-hero {
+      background: linear-gradient(135deg, #f2a541 0%, #e8893a 100%);
+      color: #15261f;
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 26px rgba(242, 165, 65, 0.3);
+    }
+    .res-label { font-size: 14px; opacity: 0.85; }
+    .res-value { font-size: 40px; font-weight: 800; direction: ltr; margin: 6px 0; }
+    .res-note { font-size: 13px; opacity: 0.8; }
+    .res-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .res-card {
+      border: 1px solid #e4ebe7;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .res-card span { font-size: 13px; color: #6b7b73; }
+    .res-card strong { font-size: 18px; direction: ltr; text-align: right; font-weight: 800; }
+    .res-sub { font-size: 16px; font-weight: 800; margin: 20px 0 10px; }
+    .res-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .res-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border: 1px solid #e4ebe7;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .res-list li b { direction: ltr; font-weight: 800; }
+    .res-foot { font-size: 12.5px; color: #6b7b73; margin-top: 18px; }
+    body.on-results .voice-fab { display: none; }
+    @media (max-width: 480px) { .res-grid { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
 
@@ -69,6 +116,19 @@
           <div class="group-body">
             <div class="mini-row">عدد العناصر: <b data-count="debts">0</b></div>
             <button class="link" data-goto="debts">+ إضافة دين</button>
+          </div>
+        </div>
+
+        <div class="group" data-group="results">
+          <button class="tab" data-tab="results" role="tab" aria-expanded="false">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg></span>
+            <span class="name">النتائج</span>
+            <span class="mini" data-mini="results">+0.00</span>
+            <span class="chev">⌄</span>
+          </button>
+          <div class="group-body">
+            <div class="mini-row">المدخول الصافي بعد الخصومات</div>
+            <button class="link" data-goto="results">عرض النتائج</button>
           </div>
         </div>
 
@@ -186,6 +246,35 @@
             <div class="summary-row highlight"><span>الرصيد العام</span><strong data-summary="balance">0.00</strong></div>
           </div>
         </section>
+
+        <!-- النتائج -->
+        <section class="panel" id="results">
+          <div class="panel-head">
+            <h2>النتائج</h2>
+            <div class="total">بعد كل الخصومات</div>
+          </div>
+
+          <div class="res-hero">
+            <div class="res-label">المدخول الصافي</div>
+            <div class="res-value" data-res="net">+0.00</div>
+            <div class="res-note" data-res="ratio"></div>
+          </div>
+
+          <div class="res-grid">
+            <div class="res-card"><span>المدخول الصافي قبل الخصم</span><strong data-res="income">0.00</strong></div>
+            <div class="res-card"><span>المدفوعات والأجور</span><strong data-res="payments">0.00</strong></div>
+            <div class="res-card"><span>الديون</span><strong data-res="debts">0.00</strong></div>
+            <div class="res-card"><span>كلفة المهام الباقية</span><strong data-res="stories">0.00</strong></div>
+          </div>
+
+          <h3 class="res-sub">تفاصيل المدفوعات</h3>
+          <ul class="res-list" data-reslist="payments"></ul>
+
+          <h3 class="res-sub">تفاصيل الديون</h3>
+          <ul class="res-list" data-reslist="debts"></ul>
+
+          <p class="res-foot">المعادلة: المدخول الصافي − المدفوعات − الديون. كلفة المهام ما بتدخل بالحساب، بس بتنعرض للمعلومية.</p>
+        </section>
       </main>
 
     </div>
@@ -193,7 +282,7 @@
 
   <script src="app.js"></script>
   <script>
-  /* ---------- القائمة المنسدلة + ملخّصات الجانب ---------- */
+  /* ---------- القائمة المنسدلة + الملخصات + تاب النتائج ---------- */
   (function () {
     const KEY = 'mosahati-v1';
     const $ = s => document.querySelector(s);
@@ -207,25 +296,77 @@
     function read() {
       try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
     }
-    const sum = arr => Math.round((arr || []).reduce((s, x) => s + Number(x.amount || 0), 0) * 100) / 100;
+    const round = n => Math.round(n * 100) / 100;
+    const sum = arr => round((arr || []).reduce((s, x) => s + Number(x.amount || 0), 0));
     const signed = n => (n < 0 ? '−' : '+') + Math.abs(n).toLocaleString('en-US', {
       minimumFractionDigits: 2, maximumFractionDigits: 2
     });
+    const plain = n => Math.abs(n).toLocaleString('en-US', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    });
+    const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+
+    function fillList(name, arr) {
+      const ul = $(`[data-reslist="${name}"]`);
+      if (!ul) return;
+      ul.innerHTML = '';
+      if (!arr || !arr.length) {
+        const li = document.createElement('li');
+        li.textContent = 'لا يوجد';
+        ul.appendChild(li);
+        return;
+      }
+      arr.forEach(x => {
+        const li = document.createElement('li');
+        const s = document.createElement('span');
+        s.textContent = x.label;
+        const b = document.createElement('b');
+        b.textContent = signed(Number(x.amount));
+        li.append(s, b);
+        ul.appendChild(li);
+      });
+    }
 
     function refresh() {
       const d = read();
+
+      // الأقسام
       ['income', 'payments', 'debts'].forEach(t => {
-        const m = document.querySelector(`[data-mini="${t}"]`);
-        if (m) m.textContent = signed(sum(d[t]));
-        const c = document.querySelector(`[data-count="${t}"]`);
-        if (c) c.textContent = (d[t] || []).length;
+        setText(`[data-mini="${t}"]`, signed(sum(d[t])));
+        setText(`[data-count="${t}"]`, (d[t] || []).length);
       });
       const st = d.stories || [];
       const done = st.filter(x => x.done).length;
-      const ms = document.querySelector('[data-mini="stories"]');
-      if (ms) ms.textContent = `${done}/${st.length}`;
-      const cs = document.querySelector('[data-count="stories"]');
-      if (cs) cs.textContent = st.length;
+      setText('[data-mini="stories"]', `${done}/${st.length}`);
+      setText('[data-count="stories"]', st.length);
+
+      // النتائج
+      const inc = sum(d.income);
+      const pay = sum(d.payments);
+      const debt = sum(d.debts);
+      const cost = round(st.filter(x => !x.done).reduce((s, x) => s + Number(x.amount || 0), 0));
+      const net = round(inc - pay - debt);
+
+      setText('[data-res="net"]', signed(net));
+      setText('[data-res="income"]', signed(inc));
+      setText('[data-res="payments"]', plain(pay));
+      setText('[data-res="debts"]', plain(debt));
+      setText('[data-res="stories"]', plain(cost));
+      setText('[data-mini="results"]', signed(net));
+
+      if (inc > 0) {
+        const pct = Math.round(((pay + debt) / inc) * 100);
+        setText('[data-res="ratio"]', `المستحقات تاخد ${pct}% من المدخول`);
+      } else {
+        setText('[data-res="ratio"]', 'أضف مدخول عشان تظهر النسبة');
+      }
+
+      fillList('payments', d.payments);
+      fillList('debts', d.debts);
+
+      // إخفاء زر الصوت بتاب النتائج
+      const active = ($('.tab.active') || {}).dataset;
+      document.body.classList.toggle('on-results', !!active && active.tab === 'results');
     }
 
     $$('.tab').forEach(t => t.addEventListener('click', () => openGroup(t.dataset.tab)));
