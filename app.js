@@ -64,9 +64,11 @@ tabs.forEach(tab => tab.addEventListener('click', () => {
 
 /* ---------- تبديل + / − ---------- */
 function resetSign(form) {
+  const signInput = form.querySelector('[name="sign"]');
+  if (!signInput) return; // فورم القصص ما إلو حقل sign
   const btns = form.querySelectorAll('.sign');
   btns.forEach((b, i) => b.classList.toggle('active', i === 0));
-  form.querySelector('[name="sign"]').value = '1';
+  signInput.value = '1';
 }
 
 document.querySelectorAll('.sign-toggle').forEach(group => {
