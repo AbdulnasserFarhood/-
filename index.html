@@ -301,14 +301,40 @@
             <div class="res-card"><span>كلفة المهام الباقية</span><strong data-res="stories">0.00</strong></div>
           </div>
 
-          <h3 class="res-sub">تفاصيل المدفوعات</h3>
-          <ul class="res-list" data-reslist="payments"></ul>
+          <div class="res-acc-list">
+            <details class="res-acc" data-acc="payments">
+              <summary>
+                <span class="res-acc-dot"></span>
+                <span class="res-acc-title">المدفوعات والأجور</span>
+                <span class="res-acc-meta"><span data-res-count="payments">0</span> عناصر</span>
+                <strong class="res-acc-total" data-res-total="payments">0.00</strong>
+                <span class="res-acc-arrow">⌄</span>
+              </summary>
+              <ul class="res-list" data-reslist="payments"></ul>
+            </details>
 
-          <h3 class="res-sub">تفاصيل الديون</h3>
-          <ul class="res-list" data-reslist="debts"></ul>
+            <details class="res-acc" data-acc="debts">
+              <summary>
+                <span class="res-acc-dot"></span>
+                <span class="res-acc-title">الديون</span>
+                <span class="res-acc-meta"><span data-res-count="debts">0</span> عناصر</span>
+                <strong class="res-acc-total" data-res-total="debts">0.00</strong>
+                <span class="res-acc-arrow">⌄</span>
+              </summary>
+              <ul class="res-list" data-reslist="debts"></ul>
+            </details>
 
-          <h3 class="res-sub">تفاصيل المدخرات</h3>
-          <ul class="res-list" data-reslist="savings"></ul>
+            <details class="res-acc" data-acc="savings">
+              <summary>
+                <span class="res-acc-dot"></span>
+                <span class="res-acc-title">المدخرات</span>
+                <span class="res-acc-meta"><span data-res-count="savings">0</span> عناصر</span>
+                <strong class="res-acc-total" data-res-total="savings">0.00</strong>
+                <span class="res-acc-arrow">⌄</span>
+              </summary>
+              <ul class="res-list" data-reslist="savings"></ul>
+            </details>
+          </div>
 
           <p class="res-foot">المعادلة: المدخول − المدفوعات − الديون المسددة − المدخرات. الدين المتبقي ما بينخصم إلا لما نسدده، والمهام ما بتدخل بالحساب.</p>
         </section>
@@ -390,6 +416,12 @@
         setText('[data-res="ratio"]', 'أضف مدخول عشان تظهر النسبة');
       }
 
+      setText('[data-res-total="payments"]', plain(c.payments));
+      setText('[data-res-total="debts"]', plain(c.owed));
+      setText('[data-res-total="savings"]', plain(c.savings));
+      setText('[data-res-count="payments"]', c.lists.payments.length);
+      setText('[data-res-count="debts"]', c.lists.debts.length);
+      setText('[data-res-count="savings"]', c.lists.savings.length);
       fillList('payments', c.lists.payments);
       fillList('debts', c.lists.debts);
       fillList('savings', c.lists.savings);
