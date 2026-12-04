@@ -2,133 +2,151 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ميزان</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f5d4c">
+  <title>مساحتي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <header class="topbar">
-    <div class="logo-placeholder">ميزان</div>
-  </header>
+  <div class="app">
 
-  <section class="balance-card">
-    <div class="balance-label">الرصيد العام</div>
-    <div class="balance-value" id="balance">0.00</div>
-    <div class="balance-formula">المدخول − المدفوعات − الديون</div>
-  </section>
+    <header class="hero">
+      <div class="brand">مساحتي</div>
+      <section class="balance-card">
+        <div class="balance-label">الرصيد العام</div>
+        <div class="balance-value" id="balance">0.00</div>
+        <div class="balance-formula">المدخول − المدفوعات − الديون</div>
+      </section>
+    </header>
+
+    <main>
+      <!-- المدخول -->
+      <section class="panel active" id="income">
+        <div class="panel-head">
+          <h2>المدخول</h2>
+          <div class="total">الصافي <span data-total="income">0.00</span></div>
+        </div>
+        <form class="add-form" data-type="income">
+          <input type="text" name="label" placeholder="البيان (راتب، مبلغ...)" maxlength="80" required>
+          <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+          <button type="submit" class="btn-add">إضافة</button>
+          <div class="sign-toggle">
+            <button type="button" class="sign active" data-sign="1">+ إضافة</button>
+            <button type="button" class="sign" data-sign="-1">− خصم</button>
+          </div>
+          <input type="hidden" name="sign" value="1">
+        </form>
+        <ul class="item-list" data-list="income"></ul>
+        <p class="empty" data-empty="income">ما في عناصر بعد.</p>
+      </section>
+
+      <!-- المدفوعات -->
+      <section class="panel" id="payments">
+        <div class="panel-head">
+          <h2>المدفوعات</h2>
+          <div class="total">الصافي <span data-total="payments">0.00</span></div>
+        </div>
+        <div class="stat" data-stat="payments"></div>
+        <form class="add-form" data-type="payments">
+          <input type="text" name="label" placeholder="البند (أجار، كهربا...)" maxlength="80" required>
+          <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+          <button type="submit" class="btn-add">إضافة</button>
+          <div class="sign-toggle">
+            <button type="button" class="sign active" data-sign="1">+ دفعة</button>
+            <button type="button" class="sign" data-sign="-1">− تخفيض</button>
+          </div>
+          <input type="hidden" name="sign" value="1">
+        </form>
+        <ul class="item-list" data-list="payments"></ul>
+        <p class="empty" data-empty="payments">ما في عناصر بعد.</p>
+      </section>
+
+      <!-- القصص والمهام -->
+      <section class="panel" id="stories">
+        <div class="panel-head">
+          <h2>القصص والمهام</h2>
+          <div class="total">كلفة باقية <span data-stat="cost">0.00</span></div>
+        </div>
+        <div class="progress">
+          <div class="bar"><span data-progress></span></div>
+          <small data-progress-text>0 من 0 منجزة</small>
+        </div>
+        <form class="add-form tasks-form" data-type="stories">
+          <input type="text" name="label" placeholder="المهمة (تصليح سيارة...)" maxlength="80" required>
+          <input type="number" name="cost" placeholder="الكلفة (اختياري)" step="0.01" min="0">
+          <select name="priority">
+            <option value="عالية">أولوية عالية</option>
+            <option value="متوسطة" selected>أولوية متوسطة</option>
+            <option value="منخفضة">أولوية منخفضة</option>
+          </select>
+          <button type="submit" class="btn-add">إضافة</button>
+        </form>
+        <ul class="item-list" data-list="stories"></ul>
+        <p class="empty" data-empty="stories">ما في مهام بعد.</p>
+      </section>
+
+      <!-- الديون + الملخص -->
+      <section class="panel" id="debts">
+        <div class="panel-head">
+          <h2>الديون</h2>
+          <div class="total">الصافي <span data-total="debts">0.00</span></div>
+        </div>
+        <form class="add-form" data-type="debts">
+          <input type="text" name="label" placeholder="الجهة / الشخص" maxlength="80" required>
+          <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+          <button type="submit" class="btn-add">إضافة</button>
+          <div class="sign-toggle">
+            <button type="button" class="sign active" data-sign="1">+ دين علينا</button>
+            <button type="button" class="sign" data-sign="-1">− سددنا</button>
+          </div>
+          <input type="hidden" name="sign" value="1">
+        </form>
+        <ul class="item-list" data-list="debts"></ul>
+        <p class="empty" data-empty="debts">ما في عناصر بعد.</p>
+
+        <div class="summary-card">
+          <h3>ملخص عام</h3>
+          <div class="summary-row"><span>المدخول الصافي</span><strong data-summary="income">0.00</strong></div>
+          <div class="summary-row"><span>المدفوعات الصافية</span><strong data-summary="payments">0.00</strong></div>
+          <div class="summary-row"><span>الديون الصافية</span><strong data-summary="debts">0.00</strong></div>
+          <div class="summary-row"><span>كلفة المهام الباقية</span><strong data-summary="stories">0.00</strong></div>
+          <div class="summary-row highlight"><span>الرصيد العام</span><strong data-summary="balance">0.00</strong></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <button id="exportBtn" class="btn-ghost">تصدير</button>
+      <label class="btn-ghost">استيراد
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </label>
+      <button id="clearBtn" class="btn-danger">مسح الكل</button>
+    </footer>
+
+  </div>
 
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="income" role="tab">💰 المدخول</button>
-    <button class="tab" data-tab="payments" role="tab">🧾 المدفوعات</button>
-    <button class="tab" data-tab="stories" role="tab">📋 القصص</button>
-    <button class="tab" data-tab="debts" role="tab">🤝 الديون</button>
+    <button class="tab active" data-tab="income" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7z"/><path d="M3 7l2-3h11"/><circle cx="16.5" cy="13.5" r="1.3"/></svg>
+      <span>المدخول</span>
+    </button>
+    <button class="tab" data-tab="payments" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+      <span>المدفوعات</span>
+    </button>
+    <button class="tab" data-tab="stories" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>
+      <span>القصص</span>
+    </button>
+    <button class="tab" data-tab="debts" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9 10h4.5a1.5 1.5 0 0 1 0 3H9h4.5a1.5 1.5 0 0 1 0 3H9"/></svg>
+      <span>الديون</span>
+    </button>
   </nav>
-
-  <main>
-    <!-- المدخول -->
-    <section class="panel active" id="income">
-      <div class="panel-head">
-        <h2>المدخول</h2>
-        <div class="total">الصافي: <span data-total="income">0.00</span></div>
-      </div>
-      <form class="add-form" data-type="income">
-        <input type="text" name="label" placeholder="البيان (راتب، مبلغ...)" maxlength="80" required>
-        <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
-        <button type="submit" class="btn-add">+ إضافة</button>
-        <div class="sign-toggle">
-          <button type="button" class="sign active" data-sign="1">+ إضافة</button>
-          <button type="button" class="sign" data-sign="-1">− خصم</button>
-        </div>
-        <input type="hidden" name="sign" value="1">
-      </form>
-      <ul class="item-list" data-list="income"></ul>
-      <p class="empty" data-empty="income">ما في عناصر بعد.</p>
-    </section>
-
-    <!-- المدفوعات -->
-    <section class="panel" id="payments">
-      <div class="panel-head">
-        <h2>المدفوعات</h2>
-        <div class="total">الصافي: <span data-total="payments">0.00</span></div>
-      </div>
-      <form class="add-form" data-type="payments">
-        <input type="text" name="label" placeholder="البند (أجار، كهربا...)" maxlength="80" required>
-        <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
-        <button type="submit" class="btn-add">+ إضافة</button>
-        <div class="sign-toggle">
-          <button type="button" class="sign active" data-sign="1">+ دفعة</button>
-          <button type="button" class="sign" data-sign="-1">− تخفيض</button>
-        </div>
-        <input type="hidden" name="sign" value="1">
-      </form>
-      <ul class="item-list" data-list="payments"></ul>
-      <p class="empty" data-empty="payments">ما في عناصر بعد.</p>
-    </section>
-
-    <!-- القصص / المهام -->
-    <section class="panel" id="stories">
-      <div class="panel-head">
-        <h2>القصص والمهام</h2>
-        <div class="total">كلفة باقية: <span data-stat="cost">0.00</span></div>
-      </div>
-      <div class="progress">
-        <div class="bar"><span data-progress></span></div>
-        <small data-progress-text>0 من 0 منجزة</small>
-      </div>
-      <form class="add-form tasks-form" data-type="stories">
-        <input type="text" name="label" placeholder="المهمة (تصليح سيارة...)" maxlength="80" required>
-        <input type="number" name="cost" placeholder="الكلفة (اختياري)" step="0.01" min="0">
-        <select name="priority">
-          <option value="عالية">أولوية عالية</option>
-          <option value="متوسطة" selected>أولوية متوسطة</option>
-          <option value="منخفضة">أولوية منخفضة</option>
-        </select>
-        <button type="submit" class="btn-add">+ إضافة</button>
-      </form>
-      <ul class="item-list" data-list="stories"></ul>
-      <p class="empty" data-empty="stories">ما في مهام بعد.</p>
-    </section>
-
-    <!-- الديون + الملخص -->
-    <section class="panel" id="debts">
-      <div class="panel-head">
-        <h2>الديون</h2>
-        <div class="total">الصافي: <span data-total="debts">0.00</span></div>
-      </div>
-      <form class="add-form" data-type="debts">
-        <input type="text" name="label" placeholder="الجهة / الشخص" maxlength="80" required>
-        <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
-        <button type="submit" class="btn-add">+ إضافة</button>
-        <div class="sign-toggle">
-          <button type="button" class="sign active" data-sign="1">+ دين علينا</button>
-          <button type="button" class="sign" data-sign="-1">− سددنا</button>
-        </div>
-        <input type="hidden" name="sign" value="1">
-      </form>
-      <ul class="item-list" data-list="debts"></ul>
-      <p class="empty" data-empty="debts">ما في عناصر بعد.</p>
-
-      <div class="summary-card">
-        <h3>ملخص عام</h3>
-        <div class="summary-row"><span>المدخول الصافي</span><strong data-summary="income">0.00</strong></div>
-        <div class="summary-row"><span>المدفوعات الصافية</span><strong data-summary="payments">0.00</strong></div>
-        <div class="summary-row"><span>الديون الصافية</span><strong data-summary="debts">0.00</strong></div>
-        <div class="summary-row"><span>كلفة المهام الباقية</span><strong data-summary="stories">0.00</strong></div>
-        <div class="summary-row highlight"><span>الرصيد العام</span><strong data-summary="balance">0.00</strong></div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <button id="exportBtn" class="btn-ghost">⬇ تصدير</button>
-    <label class="btn-ghost">⬆ استيراد
-      <input type="file" id="importFile" accept="application/json" hidden>
-    </label>
-    <button id="clearBtn" class="btn-danger">مسح الكل</button>
-  </footer>
 
   <script src="app.js"></script>
   <script src="voice.js"></script>
