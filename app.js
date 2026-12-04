@@ -1,5 +1,5 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyBiUr2QJ2TturEImFg74X4b7w9QNCsySfN7CxcjWLPxKRMOIE2XTlB4QsvfiyMaD7E5g/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
 const SHEET_SECRET = 'ضع-نفس-السر-اللي-بالسكريبت';
 
 const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
@@ -241,7 +241,12 @@ function renderFinance(type) {
     amt.className = 'item-amount ' + (item.amount < 0 ? 'neg' : 'pos');
     amt.textContent = signed(item.amount);
 
-    li.append(name, amt, itemActions(type, item));
+    if (type === 'payments') {
+      li.classList.toggle('is-done', !!item.done);
+      li.append(paidCheck(type, item), name, amt, itemActions(type, item));
+    } else {
+      li.append(name, amt, itemActions(type, item));
+    }
     ul.appendChild(li);
   });
 
@@ -309,6 +314,7 @@ function renderStories() {
       const before = { ...item };
       item.done = !item.done;
       saveData();
+      if (item.done) celebrate('أنجزت المهمة! 🎉');
       sendEdit('stories', before, item);
       render();
     });
@@ -499,6 +505,48 @@ document.getElementById('clearBtn').addEventListener('click', () => {
   saveData();
   render();
 });
+
+/* ---------- زر الدفع للمدفوعات ---------- */
+function paidCheck(type, item) {
+  const check = document.createElement('button');
+  check.className = 'check' + (item.done ? ' on' : '');
+  check.textContent = '✓';
+  check.title = item.done ? 'إلغاء الدفع' : 'تم الدفع';
+  check.addEventListener('click', () => {
+    const before = { ...item };
+    item.done = !item.done;
+    saveData();
+    if (item.done) celebrate('تم الدفع! 🎉');
+    sendEdit(type, before, item);
+    render();
+  });
+  return check;
+}
+
+/* ---------- احتفال ---------- */
+function celebrate(message) {
+  const colors = ['#3cc39f', '#fff1a8', '#f5843b', '#17806a', '#b5192a', '#12294a'];
+  const host = document.createElement('div');
+  host.className = 'confetti-host';
+
+  for (let i = 0; i < 80; i++) {
+    const p = document.createElement('span');
+    p.className = 'confetti-piece';
+    p.style.left = (Math.random() * 100) + 'vw';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = (Math.random() * 0.4) + 's';
+    p.style.animationDuration = (1.6 + Math.random() * 1.2) + 's';
+    host.appendChild(p);
+  }
+
+  const toast = document.createElement('div');
+  toast.className = 'celebrate-toast';
+  toast.textContent = message;
+  host.appendChild(toast);
+
+  document.body.appendChild(host);
+  setTimeout(() => host.remove(), 2800);
+}
 
 /* ---------- البداية ---------- */
 render();

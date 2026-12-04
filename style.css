@@ -421,3 +421,56 @@ body .voice-fab {
   .add-form .btn-add { grid-column: 1 / -1; padding: 13px; }
   .edit-fields { flex-direction: column; }
 }
+
+/* ---------- الشعار ---------- */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { width: 46px; height: 46px; object-fit: contain; flex-shrink: 0; }
+.brand span { font-size: 22px; font-weight: 800; }
+
+/* ---------- المدفوعات المدفوعة ---------- */
+.item.is-done { opacity: 0.6; }
+.item.is-done .item-name { text-decoration: line-through; }
+
+/* ---------- الاحتفال ---------- */
+.confetti-host {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 200;
+  overflow: hidden;
+}
+.confetti-piece {
+  position: absolute;
+  top: -14px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0.95;
+  animation-name: confettiFall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+.celebrate-toast {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  background: #12294a;
+  color: #fff;
+  padding: 14px 24px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 16px;
+  box-shadow: 0 12px 30px rgba(18, 41, 74, 0.35);
+  animation: toastPop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes toastPop {
+  from { transform: translateY(-20px) scale(0.8); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
