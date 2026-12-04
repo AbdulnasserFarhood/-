@@ -607,3 +607,24 @@ body .voice-fab {
 .res-acc[open] .res-acc-arrow { transform: rotate(180deg); }
 .res-acc .res-list { padding: 0 14px 14px; }
 .res-acc[open] .res-list { animation: fadeUp 0.3s ease both; }
+
+/* ---------- خلفية متحركة (نقاط تتحرك ببطء بشكل مستمر) ---------- */
+body { position: relative; overflow-x: hidden; }
+.shell { position: relative; z-index: 1; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(16, 185, 129, 0.26) 1.4px, transparent 1.8px),
+    radial-gradient(circle, rgba(16, 40, 32, 0.12) 1.2px, transparent 1.6px);
+  background-size: 36px 36px, 72px 72px;
+  background-position: 0 0, 18px 18px;
+  animation: bgDrift 30s linear infinite;
+}
+@keyframes bgDrift {
+  from { background-position: 0 0, 18px 18px; }
+  to { background-position: 360px 360px, 378px 378px; }
+}
