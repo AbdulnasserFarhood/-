@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f5d4c">
-  <title>ميزان</title>
+  <title>مساحتي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
-    /* ---------- تاب النتائج ---------- */
+    /* ---------- تاب النتائج والمدخرات ---------- */
     .res-hero {
       background: linear-gradient(135deg, #f2a541 0%, #e8893a 100%);
       color: #15261f;
@@ -63,7 +63,7 @@
 
     <!-- القائمة الجانبية (يمين) -->
     <aside class="sidebar">
-      <div class="brand">ميزان</div>
+      <div class="brand">مساحتي</div>
 
       <nav class="menu" role="tablist">
 
@@ -90,6 +90,19 @@
           <div class="group-body">
             <div class="mini-row">عدد العناصر: <b data-count="payments">0</b></div>
             <button class="link" data-goto="payments">+ إضافة دفعة</button>
+          </div>
+        </div>
+
+        <div class="group" data-group="savings">
+          <button class="tab" data-tab="savings" role="tab" aria-expanded="false">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 8h13a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8z"/><path d="M7 8V6a2 2 0 0 1 2-2h6"/><circle cx="15" cy="13" r="1"/></svg></span>
+            <span class="name">المدخرات</span>
+            <span class="mini" data-mini="savings">0.00</span>
+            <span class="chev">⌄</span>
+          </button>
+          <div class="group-body">
+            <div class="mini-row">عدد العناصر: <b data-count="savings">0</b></div>
+            <button class="link" data-goto="savings">+ إضافة مدخرات</button>
           </div>
         </div>
 
@@ -127,7 +140,7 @@
             <span class="chev">⌄</span>
           </button>
           <div class="group-body">
-            <div class="mini-row">المدخول الصافي بعد الخصومات</div>
+            <div class="mini-row">المدخول المتاح بعد الخصومات</div>
             <button class="link" data-goto="results">عرض النتائج</button>
           </div>
         </div>
@@ -147,9 +160,9 @@
     <div class="content">
 
       <section class="balance-card">
-        <div class="balance-label">الرصيد العام</div>
+        <div class="balance-label">الرصيد المتاح</div>
         <div class="balance-value" id="balance">0.00</div>
-        <div class="balance-formula">المدخول − المدفوعات − الديون</div>
+        <div class="balance-formula">المدخول − المدفوعات − السداد − المدخرات</div>
       </section>
 
       <main>
@@ -179,7 +192,6 @@
             <h2>المدفوعات</h2>
             <div class="total">الصافي <span data-total="payments">0.00</span></div>
           </div>
-          <div class="stat" data-stat="payments"></div>
           <form class="add-form" data-type="payments">
             <input type="text" name="label" placeholder="البند (أجار، كهربا...)" maxlength="80" required>
             <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
@@ -192,6 +204,22 @@
           </form>
           <ul class="item-list" data-list="payments"></ul>
           <p class="empty" data-empty="payments">ما في عناصر بعد.</p>
+        </section>
+
+        <!-- المدخرات -->
+        <section class="panel" id="savings">
+          <div class="panel-head">
+            <h2>المدخرات</h2>
+            <div class="total">المحفوظ <span data-total="savings">0.00</span></div>
+          </div>
+          <div class="stat">هالمبلغ محفوظ، ما بيتأثر بالديون ولا بالمدفوعات، وما بينخصم منه شي.</div>
+          <form class="add-form" data-type="savings">
+            <input type="text" name="label" placeholder="البيان (من راتب ديسمبر...)" maxlength="80" required>
+            <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+            <button type="submit" class="btn-add">إضافة</button>
+          </form>
+          <ul class="item-list" data-list="savings"></ul>
+          <p class="empty" data-empty="savings">ما في مدخرات بعد.</p>
         </section>
 
         <!-- القصص والمهام -->
@@ -222,8 +250,9 @@
         <section class="panel" id="debts">
           <div class="panel-head">
             <h2>الديون</h2>
-            <div class="total">الصافي <span data-total="debts">0.00</span></div>
+            <div class="total">المتبقي علينا <span data-total="debts">0.00</span></div>
           </div>
+          <div class="stat">الدين ما بينخصم من الرصيد إلا لما نسدّده (− سددنا).</div>
           <form class="add-form" data-type="debts">
             <input type="text" name="label" placeholder="الجهة / الشخص" maxlength="80" required>
             <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
@@ -241,9 +270,11 @@
             <h3>ملخص عام</h3>
             <div class="summary-row"><span>المدخول الصافي</span><strong data-summary="income">0.00</strong></div>
             <div class="summary-row"><span>المدفوعات الصافية</span><strong data-summary="payments">0.00</strong></div>
-            <div class="summary-row"><span>الديون الصافية</span><strong data-summary="debts">0.00</strong></div>
+            <div class="summary-row"><span>المتبقي علينا من الديون</span><strong data-summary="debts">0.00</strong></div>
+            <div class="summary-row"><span>الديون المسددة</span><strong data-summary="repaid">0.00</strong></div>
+            <div class="summary-row"><span>المدخرات</span><strong data-summary="savings">0.00</strong></div>
             <div class="summary-row"><span>كلفة المهام الباقية</span><strong data-summary="stories">0.00</strong></div>
-            <div class="summary-row highlight"><span>الرصيد العام</span><strong data-summary="balance">0.00</strong></div>
+            <div class="summary-row highlight"><span>الرصيد المتاح</span><strong data-summary="balance">0.00</strong></div>
           </div>
         </section>
 
@@ -255,7 +286,7 @@
           </div>
 
           <div class="res-hero">
-            <div class="res-label">المدخول الصافي</div>
+            <div class="res-label">المدخول المتاح</div>
             <div class="res-value" data-res="net">+0.00</div>
             <div class="res-note" data-res="ratio"></div>
           </div>
@@ -263,7 +294,9 @@
           <div class="res-grid">
             <div class="res-card"><span>المدخول الصافي قبل الخصم</span><strong data-res="income">0.00</strong></div>
             <div class="res-card"><span>المدفوعات والأجور</span><strong data-res="payments">0.00</strong></div>
-            <div class="res-card"><span>الديون</span><strong data-res="debts">0.00</strong></div>
+            <div class="res-card"><span>الديون المسددة</span><strong data-res="repaid">0.00</strong></div>
+            <div class="res-card"><span>المدخرات المحفوظة</span><strong data-res="savings">0.00</strong></div>
+            <div class="res-card"><span>المتبقي علينا (دين)</span><strong data-res="owed">0.00</strong></div>
             <div class="res-card"><span>كلفة المهام الباقية</span><strong data-res="stories">0.00</strong></div>
           </div>
 
@@ -273,7 +306,10 @@
           <h3 class="res-sub">تفاصيل الديون</h3>
           <ul class="res-list" data-reslist="debts"></ul>
 
-          <p class="res-foot">المعادلة: المدخول الصافي − المدفوعات − الديون. كلفة المهام ما بتدخل بالحساب، بس بتنعرض للمعلومية.</p>
+          <h3 class="res-sub">تفاصيل المدخرات</h3>
+          <ul class="res-list" data-reslist="savings"></ul>
+
+          <p class="res-foot">المعادلة: المدخول − المدفوعات − الديون المسددة − المدخرات. الدين المتبقي ما بينخصم إلا لما نسدده، والمهام ما بتدخل بالحساب.</p>
         </section>
       </main>
 
@@ -282,22 +318,17 @@
 
   <script src="app.js"></script>
   <script>
-  /* ---------- القائمة المنسدلة + الملخصات + تاب النتائج ---------- */
+  /* ---------- القائمة المنسدلة + تعبئة الأرقام من app.js ---------- */
   (function () {
-    const KEY = 'mosahati-v1';
     const $ = s => document.querySelector(s);
     const $$ = s => Array.from(document.querySelectorAll(s));
 
     function openGroup(name) {
       $$('.group').forEach(g => g.classList.toggle('open', g.dataset.group === name));
       $$('.tab').forEach(t => t.setAttribute('aria-expanded', String(t.dataset.tab === name)));
+      document.body.classList.toggle('on-results', name === 'results');
     }
 
-    function read() {
-      try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
-    }
-    const round = n => Math.round(n * 100) / 100;
-    const sum = arr => round((arr || []).reduce((s, x) => s + Number(x.amount || 0), 0));
     const signed = n => (n < 0 ? '−' : '+') + Math.abs(n).toLocaleString('en-US', {
       minimumFractionDigits: 2, maximumFractionDigits: 2
     });
@@ -327,46 +358,40 @@
       });
     }
 
-    function refresh() {
-      const d = read();
+    function apply(c) {
+      // الأقسام (القائمة اليمين)
+      setText('[data-mini="income"]', signed(c.income));
+      setText('[data-mini="payments"]', signed(c.payments));
+      setText('[data-mini="savings"]', plain(c.savings));
+      setText('[data-mini="debts"]', plain(c.owed));
+      setText('[data-mini="stories"]', `${c.storiesDone}/${c.storiesTotal}`);
+      setText('[data-mini="results"]', signed(c.spendable));
 
-      // الأقسام
-      ['income', 'payments', 'debts'].forEach(t => {
-        setText(`[data-mini="${t}"]`, signed(sum(d[t])));
-        setText(`[data-count="${t}"]`, (d[t] || []).length);
+      ['income', 'payments', 'savings', 'debts'].forEach(t => {
+        setText(`[data-count="${t}"]`, c.lists[t].length);
       });
-      const st = d.stories || [];
-      const done = st.filter(x => x.done).length;
-      setText('[data-mini="stories"]', `${done}/${st.length}`);
-      setText('[data-count="stories"]', st.length);
+      setText('[data-count="stories"]', c.storiesTotal);
 
-      // النتائج
-      const inc = sum(d.income);
-      const pay = sum(d.payments);
-      const debt = sum(d.debts);
-      const cost = round(st.filter(x => !x.done).reduce((s, x) => s + Number(x.amount || 0), 0));
-      const net = round(inc - pay - debt);
+      // تاب النتائج
+      setText('[data-res="net"]', signed(c.spendable));
+      setText('[data-res="income"]', plain(c.income));
+      setText('[data-res="payments"]', plain(c.payments));
+      setText('[data-res="repaid"]', plain(c.repaid));
+      setText('[data-res="savings"]', plain(c.savings));
+      setText('[data-res="owed"]', plain(c.owed));
+      setText('[data-res="stories"]', plain(c.stories));
 
-      setText('[data-res="net"]', signed(net));
-      setText('[data-res="income"]', signed(inc));
-      setText('[data-res="payments"]', plain(pay));
-      setText('[data-res="debts"]', plain(debt));
-      setText('[data-res="stories"]', plain(cost));
-      setText('[data-mini="results"]', signed(net));
-
-      if (inc > 0) {
-        const pct = Math.round(((pay + debt) / inc) * 100);
-        setText('[data-res="ratio"]', `المستحقات تاخد ${pct}% من المدخول`);
+      if (c.income > 0) {
+        const used = c.payments + c.repaid + c.savings;
+        const pct = Math.round((used / c.income) * 100);
+        setText('[data-res="ratio"]', `المدفوعات والسداد والمدخرات تاخد ${pct}% من المدخول`);
       } else {
         setText('[data-res="ratio"]', 'أضف مدخول عشان تظهر النسبة');
       }
 
-      fillList('payments', d.payments);
-      fillList('debts', d.debts);
-
-      // إخفاء زر الصوت بتاب النتائج
-      const active = ($('.tab.active') || {}).dataset;
-      document.body.classList.toggle('on-results', !!active && active.tab === 'results');
+      fillList('payments', c.lists.payments);
+      fillList('debts', c.lists.debts);
+      fillList('savings', c.lists.savings);
     }
 
     $$('.tab').forEach(t => t.addEventListener('click', () => openGroup(t.dataset.tab)));
@@ -380,12 +405,10 @@
       }, 0);
     }));
 
-    ['click', 'submit', 'change'].forEach(ev =>
-      document.addEventListener(ev, () => setTimeout(refresh, 0))
-    );
+    document.addEventListener('mosahati:update', e => apply(e.detail));
 
     openGroup('income');
-    refresh();
+    if (window.mosahatiLast) apply(window.mosahatiLast);
   })();
   </script>
   <script src="voice.js"></script>

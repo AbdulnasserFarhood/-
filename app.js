@@ -1,6 +1,6 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyBiUr2QJ2TturEImFg74X4b7w9QNCsySfN7CxcjWLPxKRMOIE2XTlB4QsvfiyMaD7E5g/exec';
-const SHEET_SECRET = '2140099abdA@2024;';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
+const SHEET_SECRET = 'ضع-نفس-السر-اللي-بالسكريبت';
 
 function sendToSheet(type, item) {
   if (!SHEET_URL || SHEET_URL.startsWith('ضع')) return;
@@ -21,9 +21,9 @@ function sendToSheet(type, item) {
 
 /* ---------- التخزين المحلي ---------- */
 const STORAGE_KEY = 'mosahati-v1';
-const FINANCE = ['income', 'payments', 'debts'];
+const FINANCE = ['income', 'payments', 'debts', 'savings'];
 
-const emptyData = () => ({ income: [], payments: [], debts: [], stories: [] });
+const emptyData = () => ({ income: [], payments: [], debts: [], stories: [], savings: [] });
 let data = loadData();
 
 function loadData() {
@@ -47,10 +47,41 @@ const fmt = n => Math.abs(Number(n || 0)).toLocaleString('en-US', {
 });
 const signed = n => (n < 0 ? '−' : '+') + fmt(n);
 const net = arr => round2(arr.reduce((s, x) => s + Number(x.amount || 0), 0));
-const balance = () => round2(net(data.income) - net(data.payments) - net(data.debts));
 const newId = () => (crypto.randomUUID
   ? crypto.randomUUID()
   : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+/* ---------- الحساب ----------
+   - المدخول والمدفوعات: بينخصموا فوراً.
+   - الدين: المبلغ المضاف (+) بيظهر "متبقي علينا" ومش بينخصم من الرصيد.
+     بس لما نسدد (−) بينخصم السداد من الرصيد ويقلّ المتبقي.
+   - المدخرات: بتنخصم من الرصيد المتاح، وما بتتأثر بأي شي تاني.
+*/
+function calc() {
+  const income = net(data.income);
+  const payments = net(data.payments);
+  const owed = net(data.debts);
+  const repaid = round2(data.debts
+    .filter(x => Number(x.amount) < 0)
+    .reduce((s, x) => s + Math.abs(Number(x.amount)), 0));
+  const savings = net(data.savings);
+  const spendable = round2(income - payments - repaid - savings);
+  const stories = round2(data.stories
+    .filter(x => !x.done)
+    .reduce((s, x) => s + Number(x.amount || 0), 0));
+
+  return {
+    income, payments, owed, repaid, savings, spendable, stories,
+    storiesDone: data.stories.filter(x => x.done).length,
+    storiesTotal: data.stories.length,
+    lists: {
+      income: data.income,
+      payments: data.payments,
+      debts: data.debts,
+      savings: data.savings
+    }
+  };
+}
 
 /* ---------- التابات ---------- */
 const tabs = document.querySelectorAll('.tab');
@@ -65,9 +96,8 @@ tabs.forEach(tab => tab.addEventListener('click', () => {
 /* ---------- تبديل + / − ---------- */
 function resetSign(form) {
   const signInput = form.querySelector('[name="sign"]');
-  if (!signInput) return; // فورم القصص ما إلو حقل sign
-  const btns = form.querySelectorAll('.sign');
-  btns.forEach((b, i) => b.classList.toggle('active', i === 0));
+  if (!signInput) return;
+  form.querySelectorAll('.sign').forEach((b, i) => b.classList.toggle('active', i === 0));
   signInput.value = '1';
 }
 
@@ -87,27 +117,23 @@ document.querySelectorAll('.add-form').forEach(form => {
     const label = form.querySelector('[name="label"]').value.trim();
     if (!label) return;
 
+    let item;
     if (type === 'stories') {
       const cost = parseFloat(form.querySelector('[name="cost"]').value) || 0;
       const priority = form.querySelector('[name="priority"]').value;
-      data.stories.push({
-        id: newId(), label, amount: round2(Math.abs(cost)), done: false, priority
-      });
+      item = { id: newId(), label, amount: round2(Math.abs(cost)), done: false, priority };
+      data.stories.push(item);
     } else {
       const raw = parseFloat(form.querySelector('[name="amount"]').value);
       if (isNaN(raw)) return;
-      const sign = Number(form.querySelector('[name="sign"]').value) || 1;
-      data[type].push({
-        id: newId(), label, amount: round2(Math.abs(raw) * sign), done: false
-      });
+      const signEl = form.querySelector('[name="sign"]');
+      const sign = signEl ? (Number(signEl.value) || 1) : 1;
+      item = { id: newId(), label, amount: round2(Math.abs(raw) * sign), done: false };
+      data[type].push(item);
     }
 
     saveData();
-
-    const newItem = type === 'stories'
-      ? data.stories[data.stories.length - 1]
-      : data[type][data[type].length - 1];
-    sendToSheet(type, newItem);
+    if (type !== 'savings') sendToSheet(type, item);
 
     form.reset();
     resetSign(form);
@@ -120,6 +146,7 @@ document.querySelectorAll('.add-form').forEach(form => {
 function renderFinance(type) {
   const ul = document.querySelector(`[data-list="${type}"]`);
   const empty = document.querySelector(`[data-empty="${type}"]`);
+  if (!ul) return;
   ul.innerHTML = '';
 
   data[type].forEach(item => {
@@ -144,7 +171,7 @@ function renderFinance(type) {
     ul.appendChild(li);
   });
 
-  empty.classList.toggle('hidden', data[type].length > 0);
+  if (empty) empty.classList.toggle('hidden', data[type].length > 0);
 }
 
 /* ---------- عرض المهام ---------- */
@@ -221,36 +248,41 @@ function deleteBtn(removeFn) {
 }
 
 /* ---------- المجاميع ---------- */
-function renderTotals() {
-  FINANCE.forEach(type => {
-    const v = net(data[type]);
-    document.querySelectorAll(`[data-total="${type}"]`)
-      .forEach(el => el.textContent = signed(v));
-    document.querySelectorAll(`[data-summary="${type}"]`)
-      .forEach(el => el.textContent = signed(v));
-  });
+function renderTotals(c) {
+  const set = (sel, text) => document.querySelectorAll(sel).forEach(el => el.textContent = text);
 
-  const openCost = round2(data.stories.filter(x => !x.done)
-    .reduce((s, x) => s + Number(x.amount || 0), 0));
-  document.querySelector('[data-stat="cost"]').textContent = fmt(openCost);
-  document.querySelector('[data-summary="stories"]').textContent = fmt(openCost);
+  set('[data-total="income"]', signed(c.income));
+  set('[data-total="payments"]', signed(c.payments));
+  set('[data-total="debts"]', fmt(c.owed));
+  set('[data-total="savings"]', fmt(c.savings));
 
-  const total = data.stories.length;
-  const done = data.stories.filter(x => x.done).length;
+  set('[data-summary="income"]', signed(c.income));
+  set('[data-summary="payments"]', signed(c.payments));
+  set('[data-summary="debts"]', fmt(c.owed));
+  set('[data-summary="repaid"]', fmt(c.repaid));
+  set('[data-summary="savings"]', fmt(c.savings));
+  set('[data-summary="stories"]', fmt(c.stories));
+  set('[data-summary="balance"]', signed(c.spendable));
+
+  set('#balance', signed(c.spendable));
+  set('[data-stat="cost"]', fmt(c.stories));
+
+  const total = c.storiesTotal;
+  const done = c.storiesDone;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  document.querySelector('[data-progress]').style.width = pct + '%';
-  document.querySelector('[data-progress-text]').textContent =
-    `${done} من ${total} منجزة (${pct}%)`;
-
-  const b = balance();
-  document.getElementById('balance').textContent = signed(b);
-  document.querySelector('[data-summary="balance"]').textContent = signed(b);
+  const bar = document.querySelector('[data-progress]');
+  if (bar) bar.style.width = pct + '%';
+  set('[data-progress-text]', `${done} من ${total} منجزة (${pct}%)`);
 }
 
+/* ---------- الرسم ---------- */
 function render() {
   FINANCE.forEach(renderFinance);
   renderStories();
-  renderTotals();
+  const c = calc();
+  renderTotals(c);
+  window.mosahatiLast = c;
+  document.dispatchEvent(new CustomEvent('mosahati:update', { detail: c }));
 }
 
 /* ---------- تصدير / استيراد / مسح ---------- */
@@ -277,7 +309,12 @@ document.getElementById('importFile').addEventListener('change', e => {
         if (Array.isArray(parsed[type])) {
           next[type] = parsed[type]
             .filter(x => x && typeof x.label === 'string' && !isNaN(parseFloat(x.amount)))
-            .map(x => ({ id: x.id || newId(), label: x.label, amount: round2(parseFloat(x.amount)), done: false }));
+            .map(x => ({
+              id: x.id || newId(),
+              label: x.label,
+              amount: round2(parseFloat(x.amount)),
+              done: false
+            }));
         }
       });
       if (Array.isArray(parsed.stories)) {
