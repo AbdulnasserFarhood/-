@@ -1,6 +1,6 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
-const SHEET_SECRET = 'غيّر-هالنص-لشي-طويل-وعشوائي';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyBiUr2QJ2TturEImFg74X4b7w9QNCsySfN7CxcjWLPxKRMOIE2XTlB4QsvfiyMaD7E5g/exec';
+const SHEET_SECRET = '2140099abdA@2024;';
 
 function sendToSheet(type, item) {
   if (!SHEET_URL || SHEET_URL.startsWith('ضع')) return;
