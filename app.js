@@ -1,6 +1,6 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
-const SHEET_SECRET = 'ضع-نفس-السر-اللي-بالسكريبت';
+const SHEET_SECRET = 'غيّر-هالنص-لشي-طويل-وعشوائي';
 
 function sendToSheet(type, item) {
   if (!SHEET_URL || SHEET_URL.startsWith('ضع')) return;
