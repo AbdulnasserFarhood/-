@@ -1,11 +1,31 @@
+/* ---------- الاتصال بجدول Google Sheets ---------- */
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
+const SHEET_SECRET = 'ضع-نفس-السر-اللي-بالسكريبت';
+
+function sendToSheet(type, item) {
+  if (!SHEET_URL || SHEET_URL.startsWith('ضع')) return;
+  fetch(SHEET_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      secret: SHEET_SECRET,
+      type,
+      label: item.label,
+      amount: item.amount,
+      done: item.done,
+      priority: item.priority || ''
+    })
+  }).catch(err => console.error('فشل الإرسال للجدول', err));
+}
+
+/* ---------- التخزين المحلي ---------- */
 const STORAGE_KEY = 'mosahati-v1';
 const FINANCE = ['income', 'payments', 'debts'];
-const ALL = ['income', 'payments', 'debts', 'stories'];
 
 const emptyData = () => ({ income: [], payments: [], debts: [], stories: [] });
 let data = loadData();
 
-/* ---------- التخزين ---------- */
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -15,6 +35,7 @@ function loadData() {
     return emptyData();
   }
 }
+
 function saveData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
@@ -47,6 +68,7 @@ function resetSign(form) {
   btns.forEach((b, i) => b.classList.toggle('active', i === 0));
   form.querySelector('[name="sign"]').value = '1';
 }
+
 document.querySelectorAll('.sign-toggle').forEach(group => {
   group.querySelectorAll('.sign').forEach(btn => btn.addEventListener('click', () => {
     group.querySelectorAll('.sign').forEach(b => b.classList.remove('active'));
@@ -79,6 +101,12 @@ document.querySelectorAll('.add-form').forEach(form => {
     }
 
     saveData();
+
+    const newItem = type === 'stories'
+      ? data.stories[data.stories.length - 1]
+      : data[type][data[type].length - 1];
+    sendToSheet(type, newItem);
+
     form.reset();
     resetSign(form);
     form.querySelector('[name="label"]').focus();
@@ -200,13 +228,11 @@ function renderTotals() {
       .forEach(el => el.textContent = signed(v));
   });
 
-  // كلفة المهام الباقية
   const openCost = round2(data.stories.filter(x => !x.done)
     .reduce((s, x) => s + Number(x.amount || 0), 0));
   document.querySelector('[data-stat="cost"]').textContent = fmt(openCost);
   document.querySelector('[data-summary="stories"]').textContent = fmt(openCost);
 
-  // تقدّم المهام
   const total = data.stories.length;
   const done = data.stories.filter(x => x.done).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
@@ -214,7 +240,6 @@ function renderTotals() {
   document.querySelector('[data-progress-text]').textContent =
     `${done} من ${total} منجزة (${pct}%)`;
 
-  // الرصيد العام
   const b = balance();
   document.getElementById('balance').textContent = signed(b);
   document.querySelector('[data-summary="balance"]').textContent = signed(b);
