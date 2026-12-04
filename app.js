@@ -76,6 +76,7 @@ document.querySelectorAll('.sign-toggle').forEach(group => {
 
 /* ---------- الإضافة ---------- */
 document.querySelectorAll('.add-form').forEach(form => {
+  form.addEventListenerdocument.querySelectorAll('.add-form').forEach(form => {
   form.addEventListener('submit', e => {
     e.preventDefault();
     const type = form.dataset.type;
@@ -98,13 +99,19 @@ document.querySelectorAll('.add-form').forEach(form => {
     }
 
     saveData();
+
+    // ← الإضافة الجديدة
+    const newItem = type === 'stories'
+      ? data.stories[data.stories.length - 1]
+      : data[type][data[type].length - 1];
+    sendToSheet(type, newItem);
+
     form.reset();
     resetSign(form);
     form.querySelector('[name="label"]').focus();
     render();
   });
 });
-
 /* ---------- عرض المالية ---------- */
 function renderFinance(type) {
   const ul = document.querySelector(`[data-list="${type}"]`);
