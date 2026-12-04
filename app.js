@@ -2,21 +2,36 @@
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
 const SHEET_SECRET = 'ضع-نفس-السر-اللي-بالسكريبت';
 
-function sendToSheet(type, item) {
-  if (!SHEET_URL || SHEET_URL.startsWith('ضع')) return;
+const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
+
+function postToSheet(payload) {
+  if (!SHEET_ENABLED()) return;
   fetch(SHEET_URL, {
     method: 'POST',
     mode: 'no-cors',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      secret: SHEET_SECRET,
-      type,
-      label: item.label,
-      amount: item.amount,
-      done: item.done,
-      priority: item.priority || ''
-    })
+    body: JSON.stringify({ secret: SHEET_SECRET, ...payload })
   }).catch(err => console.error('فشل الإرسال للجدول', err));
+}
+
+function sendToSheet(type, item) {
+  postToSheet({
+    type,
+    label: item.label,
+    amount: item.amount,
+    done: item.done,
+    priority: item.priority || ''
+  });
+}
+
+function sendEdit(type, oldItem, next) {
+  if (type === 'savings') return; // المدخرات ما إلها مكان بالجدول
+  postToSheet({
+    action: 'edit',
+    type,
+    old: { label: oldItem.label, amount: oldItem.amount, done: !!oldItem.done, priority: oldItem.priority || '' },
+    next: { label: next.label, amount: next.amount, done: !!next.done, priority: next.priority || '' }
+  });
 }
 
 /* ---------- التخزين المحلي ---------- */
@@ -25,6 +40,7 @@ const FINANCE = ['income', 'payments', 'debts', 'savings'];
 
 const emptyData = () => ({ income: [], payments: [], debts: [], stories: [], savings: [] });
 let data = loadData();
+let editing = null; // { type, id } للعنصر اللي عم نعدّله
 
 function loadData() {
   try {
@@ -50,11 +66,12 @@ const net = arr => round2(arr.reduce((s, x) => s + Number(x.amount || 0), 0));
 const newId = () => (crypto.randomUUID
   ? crypto.randomUUID()
   : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const isEditing = (type, id) => !!editing && editing.type === type && editing.id === id;
 
 /* ---------- الحساب ----------
    - المدخول والمدفوعات: بينخصموا فوراً.
-   - الدين: المبلغ المضاف (+) بيظهر "متبقي علينا" ومش بينخصم من الرصيد.
-     بس لما نسدد (−) بينخصم السداد من الرصيد ويقلّ المتبقي.
+   - الدين (+): متبقي علينا، ما بينخصم من الرصيد.
+     السداد (−): بينخصم من الرصيد وبيقلّل المتبقي.
    - المدخرات: بتنخصم من الرصيد المتاح، وما بتتأثر بأي شي تاني.
 */
 function calc() {
@@ -87,6 +104,7 @@ function calc() {
 const tabs = document.querySelectorAll('.tab');
 const panels = document.querySelectorAll('.panel');
 tabs.forEach(tab => tab.addEventListener('click', () => {
+  editing = null;
   tabs.forEach(t => t.classList.remove('active'));
   panels.forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
@@ -142,6 +160,63 @@ document.querySelectorAll('.add-form').forEach(form => {
   });
 });
 
+/* ---------- أزرار العنصر ---------- */
+function actionBtn(text, cls, title, onClick) {
+  const b = document.createElement('button');
+  b.className = 'icon-btn ' + cls;
+  b.textContent = text;
+  b.title = title;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function itemActions(type, item) {
+  const wrap = document.createElement('div');
+  wrap.className = 'item-actions';
+  wrap.appendChild(actionBtn('✎', 'edit', 'تعديل', () => {
+    editing = { type, id: item.id };
+    render();
+  }));
+  wrap.appendChild(actionBtn('✕', 'del', 'حذف', () => {
+    if (!confirm('حذف هالعنصر؟')) return;
+    data[type] = data[type].filter(x => x.id !== item.id);
+    if (isEditing(type, item.id)) editing = null;
+    saveData();
+    render();
+  }));
+  return wrap;
+}
+
+function bindEditKeys(el, onSave, onCancel) {
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); onSave(); }
+    if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+  });
+}
+
+function commitEdit(type, oldItem, next) {
+  const list = data[type];
+  const idx = list.findIndex(x => x.id === oldItem.id);
+  if (idx >= 0) list[idx] = next;
+  editing = null;
+  saveData();
+  sendEdit(type, oldItem, next);
+  render();
+}
+
+function cancelEdit() {
+  editing = null;
+  render();
+}
+
+function editActions(onSave) {
+  const wrap = document.createElement('div');
+  wrap.className = 'item-actions';
+  wrap.appendChild(actionBtn('✓', 'save', 'حفظ', onSave));
+  wrap.appendChild(actionBtn('✕', '', 'إلغاء', cancelEdit));
+  return wrap;
+}
+
 /* ---------- عرض المالية ---------- */
 function renderFinance(type) {
   const ul = document.querySelector(`[data-list="${type}"]`);
@@ -150,6 +225,11 @@ function renderFinance(type) {
   ul.innerHTML = '';
 
   data[type].forEach(item => {
+    if (isEditing(type, item.id)) {
+      ul.appendChild(financeEditRow(type, item));
+      return;
+    }
+
     const li = document.createElement('li');
     li.className = 'item';
 
@@ -161,17 +241,43 @@ function renderFinance(type) {
     amt.className = 'item-amount ' + (item.amount < 0 ? 'neg' : 'pos');
     amt.textContent = signed(item.amount);
 
-    const actions = document.createElement('div');
-    actions.className = 'item-actions';
-    actions.appendChild(deleteBtn(() => {
-      data[type] = data[type].filter(x => x.id !== item.id);
-    }));
-
-    li.append(name, amt, actions);
+    li.append(name, amt, itemActions(type, item));
     ul.appendChild(li);
   });
 
   if (empty) empty.classList.toggle('hidden', data[type].length > 0);
+}
+
+function financeEditRow(type, item) {
+  const li = document.createElement('li');
+  li.className = 'item editing';
+
+  const label = document.createElement('input');
+  label.type = 'text';
+  label.value = item.label;
+  label.maxLength = 80;
+  label.className = 'edit-input';
+
+  const amount = document.createElement('input');
+  amount.type = 'number';
+  amount.step = '0.01';
+  amount.value = item.amount;
+  amount.className = 'edit-input edit-amount';
+  amount.title = 'اكتب رقم سالب للخصم';
+
+  const save = () => {
+    const newLabel = label.value.trim();
+    const newAmount = parseFloat(amount.value);
+    if (!newLabel || isNaN(newAmount)) return;
+    commitEdit(type, item, { ...item, label: newLabel, amount: round2(newAmount) });
+  };
+
+  bindEditKeys(label, save, cancelEdit);
+  bindEditKeys(amount, save, cancelEdit);
+
+  li.append(label, amount, editActions(save));
+  setTimeout(() => label.focus(), 0);
+  return li;
 }
 
 /* ---------- عرض المهام ---------- */
@@ -187,6 +293,11 @@ function renderStories() {
   );
 
   sorted.forEach(item => {
+    if (isEditing('stories', item.id)) {
+      ul.appendChild(storyEditRow(item));
+      return;
+    }
+
     const li = document.createElement('li');
     li.className = 'item task' + (item.done ? ' is-done' : '');
 
@@ -195,8 +306,10 @@ function renderStories() {
     check.textContent = '✓';
     check.title = item.done ? 'إلغاء الإنجاز' : 'تم';
     check.addEventListener('click', () => {
+      const before = { ...item };
       item.done = !item.done;
       saveData();
+      sendEdit('stories', before, item);
       render();
     });
 
@@ -220,31 +333,67 @@ function renderStories() {
     }
     body.append(name, meta);
 
-    const actions = document.createElement('div');
-    actions.className = 'item-actions';
-    actions.appendChild(deleteBtn(() => {
-      data.stories = data.stories.filter(x => x.id !== item.id);
-    }));
-
-    li.append(check, body, actions);
+    li.append(check, body, itemActions('stories', item));
     ul.appendChild(li);
   });
 
   empty.classList.toggle('hidden', data.stories.length > 0);
 }
 
-function deleteBtn(removeFn) {
-  const del = document.createElement('button');
-  del.className = 'icon-btn del';
-  del.textContent = '✕';
-  del.title = 'حذف';
-  del.addEventListener('click', () => {
-    if (!confirm('حذف هالعنصر؟')) return;
-    removeFn();
-    saveData();
-    render();
+function storyEditRow(item) {
+  const li = document.createElement('li');
+  li.className = 'item task editing';
+
+  const check = document.createElement('span');
+  check.className = 'check' + (item.done ? ' on' : '');
+  check.textContent = '✓';
+
+  const fields = document.createElement('div');
+  fields.className = 'edit-fields';
+
+  const label = document.createElement('input');
+  label.type = 'text';
+  label.value = item.label;
+  label.maxLength = 80;
+  label.className = 'edit-input';
+
+  const cost = document.createElement('input');
+  cost.type = 'number';
+  cost.step = '0.01';
+  cost.min = '0';
+  cost.value = item.amount || '';
+  cost.placeholder = 'الكلفة';
+  cost.className = 'edit-input';
+
+  const prio = document.createElement('select');
+  prio.className = 'edit-input';
+  ['عالية', 'متوسطة', 'منخفضة'].forEach(p => {
+    const o = document.createElement('option');
+    o.value = p;
+    o.textContent = 'أولوية ' + p;
+    if (p === (item.priority || 'متوسطة')) o.selected = true;
+    prio.appendChild(o);
   });
-  return del;
+
+  const save = () => {
+    const newLabel = label.value.trim();
+    if (!newLabel) return;
+    const newCost = parseFloat(cost.value) || 0;
+    commitEdit('stories', item, {
+      ...item,
+      label: newLabel,
+      amount: round2(Math.abs(newCost)),
+      priority: prio.value
+    });
+  };
+
+  bindEditKeys(label, save, cancelEdit);
+  bindEditKeys(cost, save, cancelEdit);
+
+  fields.append(label, cost, prio);
+  li.append(check, fields, editActions(save));
+  setTimeout(() => label.focus(), 0);
+  return li;
 }
 
 /* ---------- المجاميع ---------- */
@@ -331,6 +480,7 @@ document.getElementById('importFile').addEventListener('change', e => {
 
       if (!confirm('الاستيراد بيستبدل البيانات الحالية. متابعة؟')) return;
       data = next;
+      editing = null;
       saveData();
       render();
     } catch (err) {
@@ -345,6 +495,7 @@ document.getElementById('importFile').addEventListener('change', e => {
 document.getElementById('clearBtn').addEventListener('click', () => {
   if (!confirm('بدك تمسح كل البيانات؟ ما في تراجع.')) return;
   data = emptyData();
+  editing = null;
   saveData();
   render();
 });
