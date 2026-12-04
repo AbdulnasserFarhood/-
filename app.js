@@ -1,6 +1,6 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyBiUr2QJ2TturEImFg74X4b7w9QNCsySfN7CxcjWLPxKRMOIE2XTlB4QsvfiyMaD7E5g/exec';
-const SHEET_SECRET = '2140099abdA@2024;';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
+const SHEET_SECRET = 'ضع-نفس-السر-اللي-بالسكريبت';
 
 const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
 
@@ -103,12 +103,28 @@ function calc() {
 /* ---------- التابات ---------- */
 const tabs = document.querySelectorAll('.tab');
 const panels = document.querySelectorAll('.panel');
+const TAB_ORDER = ['income', 'payments', 'savings', 'stories', 'debts', 'results'];
+
 tabs.forEach(tab => tab.addEventListener('click', () => {
+  const prev = (document.querySelector('.tab.active') || {}).dataset?.tab;
+  const next = tab.dataset.tab;
+  const changed = prev !== next;
+
   editing = null;
   tabs.forEach(t => t.classList.remove('active'));
-  panels.forEach(p => p.classList.remove('active'));
+  panels.forEach(p => p.classList.remove('active', 'enter-next', 'enter-prev'));
   tab.classList.add('active');
-  document.getElementById(tab.dataset.tab).classList.add('active');
+
+  const panel = document.getElementById(next);
+  panel.classList.add('active');
+
+  if (changed) {
+    const dir = TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(prev) ? 'enter-next' : 'enter-prev';
+    void panel.offsetWidth; // إعادة تشغيل الأنيميشن
+    panel.classList.add(dir, 'animating');
+    setTimeout(() => panel.classList.remove('animating', dir), 800);
+    if (window.mezanSound) window.mezanSound.tick();
+  }
 }));
 
 /* ---------- تبديل + / − ---------- */
@@ -446,7 +462,7 @@ document.getElementById('exportBtn').addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `mosahati-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `mezan-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -525,7 +541,8 @@ function paidCheck(type, item) {
 
 /* ---------- احتفال ---------- */
 function celebrate(message) {
-  const colors = ['#3cc39f', '#fff1a8', '#f5843b', '#17806a', '#b5192a', '#12294a'];
+  if (window.mezanSound) window.mezanSound.success();
+  const colors = ['#10b981', '#a3e635', '#d1fae5', '#102820', '#ff7a1a', '#071512'];
   const host = document.createElement('div');
   host.className = 'confetti-host';
 

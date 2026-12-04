@@ -1,20 +1,21 @@
 :root {
-  --bg: #fffdf2;
+  --bg: #f1fbf6;
   --surface: #ffffff;
-  --ink: #1d2b26;
-  --muted: #6f7f78;
-  --line: #ece7c8;
-  --mint: #3cc39f;
-  --mint-deep: #17806a;
-  --mint-soft: #dcf5ec;
-  --butter: #fff1a8;
-  --butter-soft: #fff8d6;
-  --orange: #f5843b;
-  --orange-soft: #fde6d4;
-  --success: #17a077;
-  --danger: #d9534f;
+  --ink: #102820;
+  --ink-deep: #071512;
+  --muted: #4b5f57;
+  --line: #cdeedd;
+  --mint: #10b981;
+  --mint-deep: #0b8f66;
+  --mint-soft: #d1fae5;
+  --lime: #a3e635;
+  --lime-soft: #e9fbc5;
+  --orange: #ff7a1a;
+  --orange-soft: #ffe0c4;
+  --success: #10b981;
+  --danger: #e5484d;
   --radius: 18px;
-  --shadow: 0 8px 24px rgba(29, 43, 38, 0.06);
+  --shadow: 0 10px 28px rgba(7, 21, 18, 0.08);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -52,7 +53,7 @@ body {
 .menu { display: flex; flex-direction: column; gap: 8px; }
 
 .group { border-radius: 14px; border: 1px solid transparent; transition: background 0.2s, border-color 0.2s; }
-.group.open { background: #fffcec; border-color: var(--line); }
+.group.open { background: #f4fcf7; border-color: var(--line); }
 
 .tab {
   width: 100%;
@@ -71,7 +72,7 @@ body {
   text-align: right;
   transition: background 0.2s, color 0.2s;
 }
-.tab:hover { background: #fbf8e4; }
+.tab:hover { background: #eefaf4; }
 .tab.active { color: var(--mint-deep); }
 .tab .ico {
   width: 34px;
@@ -156,12 +157,12 @@ body {
 }
 
 .balance-card {
-  background: linear-gradient(135deg, #17806a 0%, #3cc39f 100%);
+  background: linear-gradient(135deg, #10b981 0%, #10b981 55%, #102820 100%);
   color: #fff;
   border-radius: var(--radius);
   padding: 28px 26px;
   text-align: center;
-  box-shadow: 0 14px 30px rgba(23, 128, 106, 0.22);
+  box-shadow: 0 16px 34px rgba(16, 185, 129, 0.35);
 }
 .balance-label { font-size: 14px; opacity: 0.9; }
 .balance-value { font-size: 42px; font-weight: 800; margin: 6px 0; direction: ltr; }
@@ -219,7 +220,7 @@ body {
   padding: 11px 13px;
   border: 1.5px solid var(--line);
   border-radius: 14px;
-  background: #fffef7;
+  background: #f7fdfa;
   color: var(--ink);
   min-width: 0;
   transition: border-color 0.2s, background 0.2s;
@@ -248,7 +249,7 @@ body {
 .sign-toggle {
   grid-column: 1 / -1;
   display: flex;
-  background: #f6f3dc;
+  background: #e6f7ef;
   border-radius: 14px;
   padding: 4px;
   gap: 4px;
@@ -266,7 +267,7 @@ body {
   cursor: pointer;
   transition: all 0.2s;
 }
-.sign.active { background: #fff; color: var(--mint-deep); box-shadow: 0 1px 6px rgba(29, 43, 38, 0.08); }
+.sign.active { background: #fff; color: var(--mint-deep); box-shadow: 0 1px 6px rgba(7, 21, 18, 0.08); }
 
 /* ---------- القائمة ---------- */
 .item-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
@@ -280,8 +281,8 @@ body {
   background: #fff;
   transition: box-shadow 0.15s;
 }
-.item:hover { box-shadow: 0 4px 14px rgba(29, 43, 38, 0.06); }
-.item.editing { flex-wrap: wrap; background: #fffef5; border-color: var(--mint); }
+.item:hover { box-shadow: 0 4px 14px rgba(7, 21, 18, 0.06); }
+.item.editing { flex-wrap: wrap; background: #f7fdfa; border-color: var(--mint); }
 .item-name { flex: 1; font-weight: 600; word-break: break-word; font-size: 15px; }
 .item-amount { font-weight: 800; white-space: nowrap; direction: ltr; font-size: 15px; }
 .item-amount.pos { color: var(--success); }
@@ -351,7 +352,7 @@ body {
   display: block;
   height: 100%;
   width: 0;
-  background: linear-gradient(90deg, #3cc39f, #17806a);
+  background: linear-gradient(90deg, #10b981, #102820);
   border-radius: 999px;
   transition: width 0.45s ease;
 }
@@ -383,9 +384,9 @@ body {
 
 /* ---------- تاب النتائج (يتغلب على الألوان الداخلية) ---------- */
 body .res-hero {
-  background: linear-gradient(135deg, #fff1a8 0%, #ffe066 100%);
+  background: linear-gradient(135deg, #a3e635 0%, #a3e635 100%);
   color: var(--ink);
-  box-shadow: 0 12px 26px rgba(255, 224, 102, 0.35);
+  box-shadow: 0 14px 30px rgba(163, 230, 53, 0.4);
 }
 body .res-sub { color: var(--ink); }
 
@@ -396,7 +397,7 @@ body .voice-fab {
   bottom: 22px;
   background: var(--butter);
   color: var(--ink);
-  box-shadow: 0 10px 24px rgba(255, 224, 102, 0.5);
+  box-shadow: 0 12px 28px rgba(163, 230, 53, 0.55);
 }
 
 /* ---------- الموبايل ---------- */
@@ -473,4 +474,85 @@ body .voice-fab {
 @keyframes toastPop {
   from { transform: translateY(-20px) scale(0.8); opacity: 0; }
   to { transform: none; opacity: 1; }
+}
+
+/* ---------- تنشيط إضافي ---------- */
+.tab.active { background: linear-gradient(90deg, #d1fae5, #d1fae5); }
+.tab .ico { background: linear-gradient(135deg, #a3e635, #a3e635); }
+.tab .ico svg { stroke: #102820; }
+.link { background: linear-gradient(90deg, #d1fae5, #d9f0ff); color: #007a66; }
+.total { background: linear-gradient(90deg, #a3e635, #a3e635); }
+.btn-add { background: linear-gradient(135deg, #10b981, #102820); box-shadow: 0 8px 18px rgba(16, 185, 129, 0.25); }
+.sign.active { color: #0b8f66; }
+
+/* =========================================================
+   أنيميشن التنقل والتفاعل
+   ========================================================= */
+
+/* انتقال اتجاهي بين التابات */
+.panel.enter-next { animation: slideInNext 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.panel.enter-prev { animation: slideInPrev 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes slideInNext {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slideInPrev {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ظهور العناصر بالتدريج عند فتح التاب */
+.panel.animating .item-list > li {
+  animation: itemIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+.panel.animating .item-list > li:nth-child(1) { --d: 0ms; }
+.panel.animating .item-list > li:nth-child(2) { --d: 50ms; }
+.panel.animating .item-list > li:nth-child(3) { --d: 100ms; }
+.panel.animating .item-list > li:nth-child(4) { --d: 150ms; }
+.panel.animating .item-list > li:nth-child(5) { --d: 200ms; }
+.panel.animating .item-list > li:nth-child(6) { --d: 250ms; }
+.panel.animating .item-list > li:nth-child(n+7) { --d: 300ms; }
+@keyframes itemIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* مؤشر التاب النشط على الحافة */
+.tab { position: relative; }
+.tab.active::before {
+  content: "";
+  position: absolute;
+  right: -18px;
+  top: 22%;
+  height: 56%;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--mint);
+  animation: indicatorIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes indicatorIn {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* أيقونة التاب تتحرّك عند المرور */
+.tab .ico { transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.tab:hover .ico { transform: scale(1.1) rotate(-6deg); }
+.tab.active .ico { transform: scale(1.05); }
+
+/* ضغط الأزرار */
+.btn-add, .btn-ghost, .btn-danger, .link, .icon-btn, .sign { transition: transform 0.12s ease, filter 0.2s ease, background 0.2s ease; }
+.btn-add:active, .btn-ghost:active, .btn-danger:active, .link:active, .icon-btn:active, .sign:active { transform: scale(0.96); }
+
+/* الرصيد يبرز عند التغيير */
+.balance-value { transition: transform 0.3s ease; }
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
