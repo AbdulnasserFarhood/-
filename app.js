@@ -1,22 +1,3 @@
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
-const SHEET_SECRET = 'نفس-السر-اللي-بالسكريبت';
-
-function sendToSheet(type, item) {
-  if (!SHEET_URL || SHEET_URL.startsWith('ضع')) return;
-  fetch(SHEET_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      secret: SHEET_SECRET,
-      type,
-      label: item.label,
-      amount: item.amount,
-      done: item.done,
-      priority: item.priority || ''
-    })
-  }).catch(err => console.error('فشل الإرسال للجدول', err));
-}
 const STORAGE_KEY = 'mosahati-v1';
 const FINANCE = ['income', 'payments', 'debts'];
 const ALL = ['income', 'payments', 'debts', 'stories'];
@@ -76,7 +57,6 @@ document.querySelectorAll('.sign-toggle').forEach(group => {
 
 /* ---------- الإضافة ---------- */
 document.querySelectorAll('.add-form').forEach(form => {
-  form.addEventListenerdocument.querySelectorAll('.add-form').forEach(form => {
   form.addEventListener('submit', e => {
     e.preventDefault();
     const type = form.dataset.type;
@@ -99,19 +79,13 @@ document.querySelectorAll('.add-form').forEach(form => {
     }
 
     saveData();
-
-    // ← الإضافة الجديدة
-    const newItem = type === 'stories'
-      ? data.stories[data.stories.length - 1]
-      : data[type][data[type].length - 1];
-    sendToSheet(type, newItem);
-
     form.reset();
     resetSign(form);
     form.querySelector('[name="label"]').focus();
     render();
   });
 });
+
 /* ---------- عرض المالية ---------- */
 function renderFinance(type) {
   const ul = document.querySelector(`[data-list="${type}"]`);
