@@ -149,6 +149,7 @@
       </nav>
 
       <div class="sidebar-foot">
+        <button id="syncBtn" class="btn-ghost">⇅ مزامنة الجدول</button>
         <button id="exportBtn" class="btn-ghost">تصدير</button>
         <label class="btn-ghost">استيراد
           <input type="file" id="importFile" accept="application/json" hidden>
@@ -176,6 +177,7 @@
           <form class="add-form" data-type="income">
             <input type="text" name="label" placeholder="البيان (راتب، مبلغ...)" maxlength="80" required>
             <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+            <input type="date" name="date" class="date-input" title="تاريخ البند">
             <button type="submit" class="btn-add">إضافة</button>
             <div class="sign-toggle">
               <button type="button" class="sign active" data-sign="1">+ إضافة</button>
@@ -196,6 +198,7 @@
           <form class="add-form" data-type="payments">
             <input type="text" name="label" placeholder="البند (أجار، كهربا...)" maxlength="80" required>
             <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+            <input type="date" name="date" class="date-input" title="تاريخ البند">
             <button type="submit" class="btn-add">إضافة</button>
             <div class="sign-toggle">
               <button type="button" class="sign active" data-sign="1">+ دفعة</button>
@@ -217,6 +220,7 @@
           <form class="add-form" data-type="savings">
             <input type="text" name="label" placeholder="البيان (من راتب ديسمبر...)" maxlength="80" required>
             <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+            <input type="date" name="date" class="date-input" title="تاريخ البند">
             <button type="submit" class="btn-add">إضافة</button>
           </form>
           <ul class="item-list" data-list="savings"></ul>
@@ -241,6 +245,7 @@
               <option value="متوسطة" selected>أولوية متوسطة</option>
               <option value="منخفضة">أولوية منخفضة</option>
             </select>
+            <input type="date" name="date" class="date-input" title="تاريخ البند">
             <button type="submit" class="btn-add">إضافة</button>
           </form>
           <ul class="item-list" data-list="stories"></ul>
@@ -257,6 +262,7 @@
           <form class="add-form" data-type="debts">
             <input type="text" name="label" placeholder="الجهة / الشخص" maxlength="80" required>
             <input type="number" name="amount" placeholder="المبلغ" step="0.01" min="0" required>
+            <input type="date" name="date" class="date-input" title="تاريخ البند">
             <button type="submit" class="btn-add">إضافة</button>
             <div class="sign-toggle">
               <button type="button" class="sign active" data-sign="1">+ دين علينا</button>
