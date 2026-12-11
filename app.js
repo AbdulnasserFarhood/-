@@ -1,5 +1,5 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyBiUr2QJ2TturEImFg74X4b7w9QNCsySfN7CxcjWLPxKRMOIE2XTlB4QsvfiyMaD7E5g/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyaqsW3avi6anJ1aTXC0C0vEpWDkg8L-1emej9Tgu9l3ORVdFTVLLm3LFj1Kgg_0Zbc/exec';
 const SHEET_SECRET = '2140099abdA@2024;';
 
 const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
