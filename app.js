@@ -36,8 +36,9 @@ function sendDelete(type, item) {
   postToSheet({ action: 'delete', type, item: slim(item) });
 }
 
-function sendReplaceAll() {
-  postToSheet({
+async function sendReplaceAll() {
+  const payload = {
+    secret: SHEET_SECRET,
     action: 'replaceAll',
     data: {
       income: data.income.map(slim),
@@ -45,7 +46,22 @@ function sendReplaceAll() {
       stories: data.stories.map(slim),
       debts: data.debts.map(slim)
     }
-  });
+  };
+  try {
+    const res = await fetch(SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      return { ok: false, error: 'رد غير متوقع: ' + text.slice(0, 120) };
+    }
+  } catch (err) {
+    return { ok: false, error: 'ما قدرت أوصل للجدول (' + err.message + ')' };
+  }
 }
 
 /* ---------- التخزين المحلي ---------- */
@@ -570,10 +586,15 @@ document.getElementById('clearBtn').addEventListener('click', () => {
   render();
 });
 
-document.getElementById('syncBtn').addEventListener('click', () => {
+document.getElementById('syncBtn').addEventListener('click', async () => {
   if (!confirm('هالعملية بتكتب بيانات الموقع فوق الجدول (المدخول، المدفوعات، القصص، الديون). الجدول بيصير نسخة من الموقع. متابعة؟')) return;
-  sendReplaceAll();
-  alert('أُرسلت البيانات للجدول. افحص الجدول بعد دقيقة.');
+  const r = await sendReplaceAll();
+  if (r && r.ok) {
+    alert('تمت المزامنة ✔ (الإصدار: ' + (r.version || '?') + ')');
+  } else {
+    alert('فشلت المزامنة: ' + ((r && r.error) || 'سبب غير معروف') +
+      '\n\nإذا السبب "unauthorized" السر مش متطابق، وإذا السبب "رد غير متوقع" السكريبت مش منشور كنسخة جديدة.');
+  }
 });
 
 /* ---------- زر الدفع للمدفوعات ---------- */
