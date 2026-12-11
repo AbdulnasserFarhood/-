@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0f5d4c">
+  <meta name="theme-color" content="#102820">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ميزان">
   <title>ميزان / Mezan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -149,6 +154,7 @@
       </nav>
 
       <div class="sidebar-foot">
+        <button id="installBtn" class="btn-ghost" hidden>📲 ثبّت التطبيق على التلفون</button>
         <div id="syncStatus" class="sync-status"></div>
         <button id="syncBtn" class="btn-ghost">⟳ تحديث من الجدول</button>
         <button id="exportBtn" class="btn-ghost">تصدير</button>
@@ -453,5 +459,32 @@
   </script>
   <script src="sound.js?v=5"></script>
   <script src="voice.js?v=5"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err));
+    });
+  }
+  (function () {
+    let deferredPrompt = null;
+    const btn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (btn) btn.hidden = false;
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      if (btn) btn.hidden = true;
+    });
+    if (btn) btn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      btn.hidden = true;
+    });
+  })();
+  </script>
 </body>
 </html>
