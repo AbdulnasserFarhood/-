@@ -4,20 +4,61 @@ const SHEET_SECRET = '2140099abdA@2024;';
 
 const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
 
+/* ---------- طابور الإرسال (outbox) ----------
+   كل كتابة للجدول بتنحفظ محلياً أول، وبتنمسح بس لما الجدول يرد.
+   إذا ما في نت، بتضل بالطابور وبتنعاد لما يرجع الاتصال. */
+const OUTBOX_KEY = 'mezan-outbox';
+let outbox = loadOutbox();
+let flushing = false;
+
+function loadOutbox() {
+  try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; }
+  catch (e) { return []; }
+}
+function saveOutbox() {
+  localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+}
+
+// true = الجدول رد (حتى لو برفض العملية منطقياً، زي "غير موجود")
+// false = الطلب ما وصل، فنعيد المحاولة لاحقاً
+async function sendJob(payload) {
+  try {
+    const res = await fetch(SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ secret: SHEET_SECRET, ...payload })
+    });
+    const j = JSON.parse(await res.text());
+    if (!j.ok) console.warn('الجدول رفض العملية:', j.error, payload);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+async function flushOutbox() {
+  if (flushing || !outbox.length || !SHEET_ENABLED()) return;
+  flushing = true;
+  let sent = 0;
+  try {
+    while (outbox.length) {
+      if (!(await sendJob(outbox[0]))) break;
+      outbox.shift();
+      saveOutbox();
+      sent++;
+    }
+  } finally {
+    flushing = false;
+  }
+  if (outbox.length) setStatus(`⏳ ${outbox.length} عنصر بانتظار الإرسال`);
+  else if (sent) setTimeout(() => pullFromSheet(false), 1500);
+}
+
 function postToSheet(payload) {
   if (!SHEET_ENABLED()) return;
-  pendingWrites++;
-  fetch(SHEET_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ secret: SHEET_SECRET, ...payload })
-  })
-    .catch(err => { console.error('فشل الإرسال للجدول', err); setStatus('⚠ الكتابة للجدول فشلت'); })
-    .finally(() => {
-      pendingWrites--;
-      if (pendingWrites === 0) setTimeout(() => pullFromSheet(false), 1500);
-    });
+  outbox.push(payload);
+  saveOutbox();
+  flushOutbox();
 }
 
 const slim = x => ({
@@ -735,8 +776,6 @@ function celebrate(message) {
 }
 
 /* ---------- المزامنة مع الجدول (الجدول هو المصدر) ---------- */
-let pendingWrites = 0;
-
 function setStatus(text) {
   const el = document.getElementById('syncStatus');
   if (el) el.textContent = text;
@@ -781,11 +820,25 @@ function fetchSheetRead() {
 
 async function pullFromSheet(manual) {
   if (!SHEET_ENABLED()) { setStatus('الجدول مش مربوط'); return; }
-  if (!manual && (editing || pendingWrites > 0)) return;
+  if (!manual && editing) return;
+
+  // أول شي نفرّغ الطابور، وإذا باقي شي ما انرسل ما نستبدل البيانات المحلية
+  await flushOutbox();
+  if (outbox.length) {
+    setStatus(`⏳ ${outbox.length} عنصر بانتظار الإرسال، التحديث مؤجل`);
+    return;
+  }
+
   setStatus('⟳ جاري التحديث…');
   try {
     const j = await fetchSheetRead();
     if (!j.ok) throw new Error(j.error || 'خطأ');
+
+    // لو انضاف شي أثناء الطلب، ما نكتب فوقه
+    if (outbox.length) {
+      setStatus(`⏳ ${outbox.length} عنصر بانتظار الإرسال، التحديث مؤجل`);
+      return;
+    }
 
     const d = j.data;
     // أول مرة: المدخرات المحلية (قبل ما تصير بالجدول) ما تضيع
@@ -806,6 +859,7 @@ async function pullFromSheet(manual) {
 }
 
 function setupSync() {
+  window.addEventListener('online', () => flushOutbox());
   pullFromSheet(true);
   setInterval(() => pullFromSheet(false), 60000);
   window.addEventListener('focus', () => pullFromSheet(false));

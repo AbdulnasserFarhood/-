@@ -3,8 +3,9 @@
   const LANG = 'ar-LB'; // لو ما تعرف اللهجة، جرّب 'ar-SA' أو 'ar'
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const TYPE_LABELS = {
-    income: 'المدخول', payments: 'المدفوعات', stories: 'القصص والمهام', debts: 'الديون'
+    income: 'المدخول', payments: 'المدفوعات', stories: 'القصص والمهام', debts: 'الديون', savings: 'المدخرات'
   };
+  const TYPES_WITH_FORM = Object.keys(TYPE_LABELS);
 
   /* ---------- الستايل ---------- */
   const css = `
@@ -15,6 +16,7 @@
       font-size: 26px; cursor: pointer; z-index: 50;
       box-shadow: 0 6px 18px rgba(0,0,0,0.2);
     }
+    .voice-fab[hidden] { display: none; }
     .voice-fab:hover { filter: brightness(1.05); }
     .voice-modal {
       position: fixed; inset: 0; z-index: 100;
@@ -58,7 +60,7 @@
     <div class="voice-modal" id="voiceModal" hidden>
       <div class="voice-card" role="dialog" aria-modal="true">
         <div class="voice-head"><strong>إضافة صوتية</strong><span id="voiceTab"></span></div>
-        <textarea id="voiceText" placeholder="مثال: أجار 800 دولار"></textarea>
+        <textarea id="voiceText" placeholder="مثال: أجار 800 دولار، أو: قسط 1,500 ليرة"></textarea>
         <p class="voice-hint" id="voiceHint"></p>
         <div class="voice-actions">
           <button class="rec" id="voiceRec">🎙️ ابدأ الكلام</button>
@@ -79,17 +81,57 @@
   const cancelBtn = $('voiceCancel');
   const saveBtn = $('voiceSave');
 
-  const activeType = () => document.querySelector('.tab.active').dataset.tab;
+  const activeType = () => {
+    const t = document.querySelector('.tab.active');
+    return t ? t.dataset.tab : '';
+  };
   const setHint = msg => { hint.textContent = msg; };
+
+  // زر الصوت يبين بس على التابات اللي فيها فورم إضافة
+  function updateFab() {
+    fab.hidden = !TYPES_WITH_FORM.includes(activeType());
+    if (fab.hidden) close();
+  }
+  // نأجل الفحص شوي حتى يتحدّث التاب النشط من app.js
+  document.querySelectorAll('.tab').forEach(t =>
+    t.addEventListener('click', () => setTimeout(updateFab, 0))
+  );
 
   /* ---------- تحليل النص ---------- */
   const AR_DIGITS = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9' };
 
+  // مضاعفات بالكلام: "500 ألف" = 500000، "2 مليون" = 2000000
+  const MULTIPLIERS = [
+    { re: /(^|\s)مليون(ين)?(?=\s|$)/, value: 1000000 },
+    { re: /(^|\s)(ألف|الف)(?=\s|$)/, value: 1000 }
+  ];
+
+  const LBP_RE = /ليرات?|ل\.ل|lbp/i;
+
   function parseVoice(raw) {
-    const t = raw.replace(/[٠-٩]/g, d => AR_DIGITS[d]).replace(/[،,]/g, ' ').trim();
+    let t = raw
+      .replace(/[٠-٩]/g, d => AR_DIGITS[d])
+      .replace(/٫/g, '.')                          // فاصلة عشرية عربية
+      .replace(/٬/g, '')                           // فاصلة آلاف عربية
+      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')      // 1,500 => 1500 (قبل ما نحوّل الفواصل لمسافات)
+      .replace(/[،,]/g, ' ')
+      .trim();
+
+    let multiplier = 1;
+    for (const m of MULTIPLIERS) {
+      if (m.re.test(t)) {
+        multiplier = m.value;
+        t = t.replace(m.re, ' ');
+        break;
+      }
+    }
 
     const numMatch = t.match(/\d+(?:\.\d+)?/);
-    const amount = numMatch ? parseFloat(numMatch[0]) : null;
+    const amount = numMatch
+      ? Math.round(parseFloat(numMatch[0]) * multiplier * 100) / 100
+      : null;
+
+    const currency = LBP_RE.test(t) ? 'LBP' : 'USD';
 
     const sign = /خصم|ناقص|سدد|رجع|رجّع/.test(t) ? -1 : 1;
 
@@ -98,11 +140,11 @@
     else if (/متوسط/.test(t)) priority = 'متوسطة';
     else if (/منخفض/.test(t)) priority = 'منخفضة';
 
-    const noise = /خصم|ناقص|سدد|رجع|رجّع|دفعت|دفعنا|أولوية|اولوية|عالي[ةه]?|متوسط[ةه]?|منخفض[ةه]?|دولار|دولارات|\$|ليرة|ليرات|دينار/g;
-    let label = t.replace(numMatch ? numMatch[0] : '', ' ').replace(noise, ' ');
-    label = label.replace(/\s+/g, ' ').trim();
+    const noise = /خصم|ناقص|سدد|رجع|رجّع|دفعت|دفعنا|أولوية|اولوية|عالي[ةه]?|متوسط[ةه]?|منخفض[ةه]?|دولار|دولارات|\$|usd|ليرة|ليرات|ل\.ل|lbp|دينار/gi;
+    let label = numMatch ? t.replace(numMatch[0], ' ') : t;
+    label = label.replace(noise, ' ').replace(/\s+/g, ' ').trim();
 
-    return { label, amount, sign, priority };
+    return { label, amount, sign, priority, currency };
   }
 
   /* ---------- التعرف على الصوت ---------- */
@@ -167,7 +209,9 @@
 
   /* ---------- فتح / إغلاق ---------- */
   function open() {
-    tabLabel.textContent = TYPE_LABELS[activeType()] || '';
+    const type = activeType();
+    if (!TYPES_WITH_FORM.includes(type)) return;
+    tabLabel.textContent = TYPE_LABELS[type] || '';
     ta.value = '';
     recBtn.style.display = SR ? '' : 'none';
     setHint(SR
@@ -185,19 +229,30 @@
   /* ---------- تعبئة الفورم وإرساله ---------- */
   function fillAndSubmit(type, p) {
     const form = document.querySelector(`.add-form[data-type="${type}"]`);
-    form.querySelector('[name="label"]').value = p.label || 'بدون عنوان';
+    if (!form) return false;
+
+    const labelEl = form.querySelector('[name="label"]');
+    const amountEl = form.querySelector('[name="amount"]');
+    const costEl = form.querySelector('[name="cost"]');
+    if (!labelEl) return false;
+
+    // الفورم الحالي ما فيه حقل عملة، فنحطها ظاهرة بالبيان
+    const baseLabel = p.label || 'بدون عنوان';
+    labelEl.value = p.currency === 'LBP' ? `${baseLabel} (ل.ل)` : baseLabel;
 
     if (type === 'stories') {
-      form.querySelector('[name="cost"]').value = p.amount ?? '';
-      form.querySelector('[name="priority"]').value = p.priority || 'متوسطة';
-    } else {
-      form.querySelector('[name="amount"]').value = p.amount;
+      if (costEl) costEl.value = p.amount ?? '';
+      const prioEl = form.querySelector('[name="priority"]');
+      if (prioEl) prioEl.value = p.priority || 'متوسطة';
+    } else if (amountEl) {
+      amountEl.value = p.amount;
       const signBtn = form.querySelector(`.sign[data-sign="${p.sign}"]`);
       if (signBtn) signBtn.click();
     }
 
     if (form.requestSubmit) form.requestSubmit();
     else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    return true;
   }
 
   function save() {
@@ -207,15 +262,26 @@
       return;
     }
     const type = activeType();
+    if (!TYPES_WITH_FORM.includes(type)) {
+      setHint('ما في فورم إضافة بهالتاب.');
+      return;
+    }
     const p = parseVoice(text);
 
     if (type !== 'stories' && p.amount === null) {
-      setHint('ما لقيت مبلغ. اكتب الرقم بالنص، مثلاً 500.');
+      setHint('ما لقيت مبلغ. اكتب الرقم بالنص، مثلاً 500 أو 1,500.');
+      return;
+    }
+    if (p.amount !== null && p.amount === 0) {
+      setHint('المبلغ ما بيصير صفر. اكتب الرقم الصحيح.');
       return;
     }
 
     stopListening();
-    fillAndSubmit(type, p);
+    if (!fillAndSubmit(type, p)) {
+      setHint('ما قدرت أضيف هالعنصر، جرّب مرة ثانية.');
+      return;
+    }
     close();
   }
 
@@ -228,4 +294,6 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !modal.hidden) close();
   });
+
+  updateFab();
 })();

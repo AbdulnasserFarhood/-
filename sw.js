@@ -1,5 +1,7 @@
 // ميزان / Mezan: كاش للواجهة عشان تشتغل أوفلاين، والتحديث من الشبكة أول ما يتوفر
-const CACHE = 'mezan-v6';
+// عند تغيير أي ملف في SHELL، ارفع رقم النسخة هون
+const CACHE = 'mezan-v7';
+
 const SHELL = [
   './',
   './index.html',
@@ -9,24 +11,28 @@ const SHELL = [
   './voice.js?v=5',
   './logo.svg',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // كل ملف لحاله: ملف ناقص ما يوقف تثبيت الباقي
+    await Promise.all(SHELL.map(url =>
+      cache.add(url).catch(err => console.warn('SW: ما قدرت أخزن', url, err))
+    ));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -37,13 +43,24 @@ self.addEventListener('fetch', event => {
   // الجدول (Apps Script) وخطوط Google ما بنخزّنهم
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    fetch(req)
-      .then(res => {
+  event.respondWith((async () => {
+    try {
+      // الشبكة أولاً، وإذا نجحت نحدّث الكاش
+      const res = await fetch(req);
+      if (res.ok && res.type === 'basic') {
         const copy = res.clone();
-        caches.open(CACHE).then(cache => cache.put(req, copy));
-        return res;
-      })
-      .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
-  );
+        event.waitUntil(caches.open(CACHE).then(c => c.put(req, copy)));
+      }
+      return res;
+    } catch (err) {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      // الصفحة الرئيسية بس تنرجع HTML، الـJS والـCSS ما نرجع لهم HTML بالغلط
+      if (req.mode === 'navigate') {
+        const shell = await caches.match('./index.html');
+        if (shell) return shell;
+      }
+      return Response.error();
+    }
+  })());
 });
