@@ -760,14 +760,31 @@ function normalizeFromSheet(d) {
   };
 }
 
+// قراءة من الجدول عبر <script> بدل fetch: بتشتغل على كل المتصفحات ومع أي CORS
+function fetchSheetRead() {
+  return new Promise((resolve, reject) => {
+    const cb = 'mezanCb' + Date.now() + Math.floor(Math.random() * 1000);
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('انتهت المهلة')); }, 15000);
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cb];
+      s.remove();
+    }
+    window[cb] = j => { cleanup(); resolve(j); };
+    s.onerror = () => { cleanup(); reject(new Error('الطلب ما وصل للجدول')); };
+    s.src = SHEET_URL + '?action=read&callback=' + cb +
+      '&secret=' + encodeURIComponent(SHEET_SECRET);
+    document.head.appendChild(s);
+  });
+}
+
 async function pullFromSheet(manual) {
   if (!SHEET_ENABLED()) { setStatus('الجدول مش مربوط'); return; }
   if (!manual && (editing || pendingWrites > 0)) return;
   setStatus('⟳ جاري التحديث…');
   try {
-    const url = SHEET_URL + '?action=read&secret=' + encodeURIComponent(SHEET_SECRET);
-    const res = await fetch(url);
-    const j = await res.json();
+    const j = await fetchSheetRead();
     if (!j.ok) throw new Error(j.error || 'خطأ');
 
     const d = j.data;
@@ -784,7 +801,7 @@ async function pullFromSheet(manual) {
     setStatus('✓ متزامن · ' + new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }));
   } catch (err) {
     console.error(err);
-    setStatus('⚠ ما في اتصال بالجدول، عم نعرض آخر نسخة محفوظة');
+    setStatus('⚠ ما في اتصال بالجدول (' + err.message + ')، عم نعرض آخر نسخة محفوظة');
   }
 }
 
