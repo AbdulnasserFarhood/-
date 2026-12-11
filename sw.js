@@ -1,14 +1,14 @@
 // ميزان / Mezan: كاش للواجهة عشان تشتغل أوفلاين، والتحديث من الشبكة أول ما يتوفر
 // عند تغيير أي ملف في SHELL، ارفع رقم النسخة هون
-const CACHE = 'mezan-v7';
+const CACHE = 'mezan-v9';
 
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=5',
-  './app.js?v=5',
-  './sound.js?v=5',
-  './voice.js?v=5',
+  './style.css?v=7',
+  './app.js?v=7',
+  './sound.js?v=7',
+  './voice.js?v=7',
   './logo.svg',
   './manifest.json',
   './icon-192.png',

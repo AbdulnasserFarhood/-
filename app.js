@@ -8,8 +8,12 @@ window.mezanOnCredential = token => {
   flushOutbox();
   pullFromSheet(true);
 };
+function setLocked(on) {
+  document.body.classList.toggle('locked', on);
+}
 function requireSignIn() {
   idToken = null;
+  setLocked(true);
   setStatus('🔒 سجّل دخول عشان تتزامن مع الجدول');
 }
 
@@ -838,23 +842,22 @@ function fetchSheetRead() {
 
 async function pullFromSheet(manual) {
   if (!SHEET_ENABLED()) { setStatus('الجدول مش مربوط'); return; }
+  // إذا الصفحة مقفلة وما في توكن، ما في شي نعمله
   if (!manual && editing) return;
   if (!idToken) { requireSignIn(); return; }
 
-  // أول شي نفرّغ الطابور، وإذا باقي شي ما انرسل ما نستبدل البيانات المحلية
+  // أول شي نفرّغ الطابور (لو فشل بسبب تسجيل الدخول، بيطلب تسجيل دخول)
   await flushOutbox();
-  if (outbox.length) {
-    setStatus(`⏳ ${outbox.length} عنصر بانتظار الإرسال، التحديث مؤجل`);
-    return;
-  }
 
   setStatus('⟳ جاري التحديث…');
   try {
+    // هذا الطلب هو التحقق من الحساب: إذا نجح، نفتح الصفحة
     const j = await fetchSheetRead();
     if (j.error === 'unauthorized') { requireSignIn(); return; }
     if (!j.ok) throw new Error(j.error || 'خطأ');
+    setLocked(false);
 
-    // لو انضاف شي أثناء الطلب، ما نكتب فوقه
+    // إذا فيه عناصر ما انرسلت، ما نكتب فوقها
     if (outbox.length) {
       setStatus(`⏳ ${outbox.length} عنصر بانتظار الإرسال، التحديث مؤجل`);
       return;
