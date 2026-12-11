@@ -1,5 +1,5 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyaqsW3avi6anJ1aTXC0C0vEpWDkg8L-1emej9Tgu9l3ORVdFTVLLm3LFj1Kgg_0Zbc/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjHgz5NwHwlEtvYPPKrC1JketUquJu6Ja8WSvwG_tNp64IlyUxDb7LXPlr1Qs386U/exec';
 const SHEET_SECRET = '2140099abdA@2024;';
 
 const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
@@ -274,6 +274,12 @@ function renderFinance(type) {
   if (!ul) return;
   ul.innerHTML = '';
 
+  if (type === 'payments') {
+    renderPaymentGroups(ul);
+    if (empty) empty.classList.toggle('hidden', data.payments.length > 0);
+    return;
+  }
+
   data[type].forEach(item => {
     if (isEditing(type, item.id)) {
       ul.appendChild(financeEditRow(type, item));
@@ -348,6 +354,99 @@ function financeEditRow(type, item) {
   li.append(label, amount, date, editActions(save));
   setTimeout(() => label.focus(), 0);
   return li;
+}
+
+/* ---------- تجميع المدفوعات المتشابهة ---------- */
+const openPayGroups = new Set(); // أسماء المجموعات اللي مفتوحة (ما تنسكر مع كل تحديث)
+
+// يشيل الرقم بآخر الاسم: "مازوت 2" → "مازوت"
+function normPayName(s) {
+  return String(s)
+    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .trim()
+    .replace(/\s*[-#(]?\s*\d+\)?\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function paymentRow(item) {
+  const li = document.createElement('li');
+  li.className = 'item' + (item.done ? ' is-done' : '');
+
+  const main = document.createElement('div');
+  main.className = 'item-main';
+  const name = document.createElement('span');
+  name.className = 'item-name';
+  name.textContent = item.label;
+  main.appendChild(name);
+  if (item.date) {
+    const d = document.createElement('span');
+    d.className = 'item-date';
+    d.textContent = fmtDate(item.date);
+    main.appendChild(d);
+  }
+
+  const amt = document.createElement('span');
+  amt.className = 'item-amount ' + (item.amount < 0 ? 'neg' : 'pos');
+  amt.textContent = signed(item.amount);
+
+  li.append(paidCheck('payments', item), main, amt, itemActions('payments', item));
+  return li;
+}
+
+function renderPaymentRow(item) {
+  return isEditing('payments', item.id) ? financeEditRow('payments', item) : paymentRow(item);
+}
+
+function renderPaymentGroups(ul) {
+  const map = new Map();
+  data.payments.forEach(item => {
+    const name = normPayName(item.label);
+    const key = name.toLowerCase();
+    if (!map.has(key)) map.set(key, { name, items: [] });
+    map.get(key).items.push(item);
+  });
+
+  map.forEach((g, key) => {
+    // بند وحيد: يبقى عادي بدون مجموعة
+    if (g.items.length === 1) {
+      ul.appendChild(renderPaymentRow(g.items[0]));
+      return;
+    }
+
+    const det = document.createElement('details');
+    det.className = 'res-acc pay-group';
+    det.open = openPayGroups.has(key);
+    det.addEventListener('toggle', () => {
+      if (det.open) openPayGroups.add(key);
+      else openPayGroups.delete(key);
+    });
+
+    const sum = document.createElement('summary');
+    const dot = document.createElement('span');
+    dot.className = 'res-acc-dot';
+    const title = document.createElement('span');
+    title.className = 'res-acc-title';
+    title.textContent = g.name;
+    const meta = document.createElement('span');
+    meta.className = 'res-acc-meta';
+    const done = g.items.filter(x => x.done).length;
+    meta.textContent = `${g.items.length} بنود · مدفوع ${done}/${g.items.length}`;
+    const total = document.createElement('strong');
+    total.className = 'res-acc-total';
+    total.textContent = signed(net(g.items));
+    const arrow = document.createElement('span');
+    arrow.className = 'res-acc-arrow';
+    arrow.textContent = '⌄';
+    sum.append(dot, title, meta, total, arrow);
+
+    const inner = document.createElement('ul');
+    inner.className = 'item-list';
+    g.items.forEach(item => inner.appendChild(renderPaymentRow(item)));
+
+    det.append(sum, inner);
+    ul.appendChild(det);
+  });
 }
 
 /* ---------- عرض المهام ---------- */

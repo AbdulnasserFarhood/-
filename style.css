@@ -650,3 +650,7 @@ body::before {
 @media (max-width: 480px) {
   .add-form, .tasks-form { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- مجموعات المدفوعات المتشابهة ---------- */
+.pay-group .item-list { padding: 0 12px 12px; }
+.pay-group .item { box-shadow: none; }
