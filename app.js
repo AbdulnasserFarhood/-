@@ -1,6 +1,17 @@
 /* ---------- الاتصال بجدول Google Sheets ---------- */
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyaqsW3avi6anJ1aTXC0C0vEpWDkg8L-1emej9Tgu9l3ORVdFTVLLm3LFj1Kgg_0Zbc/exec';
-const SHEET_SECRET = '2140099abdA@2024;';
+// التوكن من تسجيل دخول Google (ما في سر مكشوف بالكود). بيتعبى من index.html
+let idToken = null;
+window.mezanOnCredential = token => {
+  idToken = token;
+  setStatus('✓ مسجّل دخول');
+  flushOutbox();
+  pullFromSheet(true);
+};
+function requireSignIn() {
+  idToken = null;
+  setStatus('🔒 سجّل دخول عشان تتزامن مع الجدول');
+}
 
 const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
 
@@ -22,13 +33,19 @@ function saveOutbox() {
 // true = الجدول رد (حتى لو برفض العملية منطقياً، زي "غير موجود")
 // false = الطلب ما وصل، فنعيد المحاولة لاحقاً
 async function sendJob(payload) {
+  if (!idToken) return false;   // ما في تسجيل دخول: نبقي العملية بالطابور
   try {
     const res = await fetch(SHEET_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ secret: SHEET_SECRET, ...payload })
+      body: JSON.stringify({ token: idToken, ...payload })
     });
     const j = JSON.parse(await res.text());
+    if (j.error === 'unauthorized') {
+      // التوكن منتهي أو غلط: ما نحذف العملية، نطلب تسجيل دخول مرة ثانية
+      requireSignIn();
+      return false;
+    }
     if (!j.ok) console.warn('الجدول رفض العملية:', j.error, payload);
     return true;
   } catch (err) {
@@ -82,8 +99,9 @@ function sendDelete(type, item) {
 }
 
 async function sendReplaceAll() {
+  if (!idToken) { requireSignIn(); return { ok: false, error: 'سجّل دخول أول' }; }
   const payload = {
-    secret: SHEET_SECRET,
+    token: idToken,
     action: 'replaceAll',
     data: {
       income: data.income.map(slim),
@@ -813,7 +831,7 @@ function fetchSheetRead() {
     window[cb] = j => { cleanup(); resolve(j); };
     s.onerror = () => { cleanup(); reject(new Error('الطلب ما وصل للجدول')); };
     s.src = SHEET_URL + '?action=read&callback=' + cb +
-      '&secret=' + encodeURIComponent(SHEET_SECRET);
+      '&token=' + encodeURIComponent(idToken || '');
     document.head.appendChild(s);
   });
 }
@@ -821,6 +839,7 @@ function fetchSheetRead() {
 async function pullFromSheet(manual) {
   if (!SHEET_ENABLED()) { setStatus('الجدول مش مربوط'); return; }
   if (!manual && editing) return;
+  if (!idToken) { requireSignIn(); return; }
 
   // أول شي نفرّغ الطابور، وإذا باقي شي ما انرسل ما نستبدل البيانات المحلية
   await flushOutbox();
@@ -832,6 +851,7 @@ async function pullFromSheet(manual) {
   setStatus('⟳ جاري التحديث…');
   try {
     const j = await fetchSheetRead();
+    if (j.error === 'unauthorized') { requireSignIn(); return; }
     if (!j.ok) throw new Error(j.error || 'خطأ');
 
     // لو انضاف شي أثناء الطلب، ما نكتب فوقه
