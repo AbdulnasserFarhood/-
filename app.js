@@ -6,12 +6,18 @@ const SHEET_ENABLED = () => !!SHEET_URL && !SHEET_URL.startsWith('ضع');
 
 function postToSheet(payload) {
   if (!SHEET_ENABLED()) return;
+  pendingWrites++;
   fetch(SHEET_URL, {
     method: 'POST',
     mode: 'no-cors',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ secret: SHEET_SECRET, ...payload })
-  }).catch(err => console.error('فشل الإرسال للجدول', err));
+  })
+    .catch(err => { console.error('فشل الإرسال للجدول', err); setStatus('⚠ الكتابة للجدول فشلت'); })
+    .finally(() => {
+      pendingWrites--;
+      if (pendingWrites === 0) setTimeout(() => pullFromSheet(false), 1500);
+    });
 }
 
 const slim = x => ({
@@ -27,12 +33,10 @@ function sendToSheet(type, item) {
 }
 
 function sendEdit(type, oldItem, next) {
-  if (type === 'savings') return;
   postToSheet({ action: 'edit', type, old: slim(oldItem), next: slim(next) });
 }
 
 function sendDelete(type, item) {
-  if (type === 'savings') return;
   postToSheet({ action: 'delete', type, item: slim(item) });
 }
 
@@ -200,7 +204,7 @@ document.querySelectorAll('.add-form').forEach(form => {
     }
 
     saveData();
-    if (type !== 'savings') sendToSheet(type, item);
+    sendToSheet(type, item);
 
     form.reset();
     resetSign(form);
@@ -685,16 +689,7 @@ document.getElementById('clearBtn').addEventListener('click', () => {
   render();
 });
 
-document.getElementById('syncBtn').addEventListener('click', async () => {
-  if (!confirm('هالعملية بتكتب بيانات الموقع فوق الجدول (المدخول، المدفوعات، القصص، الديون). الجدول بيصير نسخة من الموقع. متابعة؟')) return;
-  const r = await sendReplaceAll();
-  if (r && r.ok) {
-    alert('تمت المزامنة ✔ (الإصدار: ' + (r.version || '?') + ')');
-  } else {
-    alert('فشلت المزامنة: ' + ((r && r.error) || 'سبب غير معروف') +
-      '\n\nإذا السبب "unauthorized" السر مش متطابق، وإذا السبب "رد غير متوقع" السكريبت مش منشور كنسخة جديدة.');
-  }
-});
+document.getElementById('syncBtn').addEventListener('click', () => pullFromSheet(true));
 
 /* ---------- زر الدفع للمدفوعات ---------- */
 function paidCheck(type, item) {
@@ -739,5 +734,69 @@ function celebrate(message) {
   setTimeout(() => host.remove(), 2800);
 }
 
+/* ---------- المزامنة مع الجدول (الجدول هو المصدر) ---------- */
+let pendingWrites = 0;
+
+function setStatus(text) {
+  const el = document.getElementById('syncStatus');
+  if (el) el.textContent = text;
+}
+
+function normalizeFromSheet(d) {
+  const withIds = (arr, prefix) => (arr || []).map((x, i) => ({
+    id: prefix + i,
+    label: x.label,
+    amount: Number(x.amount) || 0,
+    done: !!x.done,
+    priority: x.priority || 'متوسطة',
+    date: x.date || ''
+  }));
+  return {
+    income: withIds(d.income, 'inc'),
+    payments: withIds(d.payments, 'pay'),
+    debts: withIds(d.debts, 'debt'),
+    stories: withIds(d.stories, 'st'),
+    savings: withIds(d.savings, 'sav')
+  };
+}
+
+async function pullFromSheet(manual) {
+  if (!SHEET_ENABLED()) { setStatus('الجدول مش مربوط'); return; }
+  if (!manual && (editing || pendingWrites > 0)) return;
+  setStatus('⟳ جاري التحديث…');
+  try {
+    const url = SHEET_URL + '?action=read&secret=' + encodeURIComponent(SHEET_SECRET);
+    const res = await fetch(url);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'خطأ');
+
+    const d = j.data;
+    // أول مرة: المدخرات المحلية (قبل ما تصير بالجدول) ما تضيع
+    if ((!d.savings || !d.savings.length) && data.savings.length) {
+      data.savings.forEach(s => sendToSheet('savings', s));
+      d.savings = data.savings;
+    }
+
+    editing = null;
+    data = normalizeFromSheet(d);
+    saveData();
+    render();
+    setStatus('✓ متزامن · ' + new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }));
+  } catch (err) {
+    console.error(err);
+    setStatus('⚠ ما في اتصال بالجدول، عم نعرض آخر نسخة محفوظة');
+  }
+}
+
+function setupSync() {
+  pullFromSheet(true);
+  setInterval(() => pullFromSheet(false), 60000);
+  window.addEventListener('focus', () => pullFromSheet(false));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pullFromSheet(false);
+  });
+}
+
 /* ---------- البداية ---------- */
 render();
+setupSync();
