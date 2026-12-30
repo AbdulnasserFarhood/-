@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="logo.svg">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <style>
     /* ---------- تاب النتائج والمدخرات ---------- */
     .res-hero {
@@ -191,6 +191,8 @@
         <div class="balance-label">الرصيد المتاح</div>
         <div class="balance-value" id="balance">0.00</div>
         <div class="balance-formula">المدخول − المدفوعات − السداد − المدخرات</div>
+        <button type="button" class="adj-btn" id="adjBtn">⚖️ تصحيح رصيد</button>
+        <div class="corr-banner hidden" id="corrBanner"></div>
       </section>
 
       <main>
@@ -381,7 +383,7 @@
     <div id="gsiBtnLock"></div>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
   <script>
   /* ---------- القائمة المنسدلة + تعبئة الأرقام من app.js ---------- */
   (function () {

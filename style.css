@@ -657,3 +657,14 @@ body::before {
 
 /* ---------- حالة المزامنة ---------- */
 .sync-status { font-size: 12px; color: var(--muted); text-align: center; min-height: 16px; }
+
+/* ---------- تصحيح الرصيد ---------- */
+.adj-btn { margin: 10px auto 0; display: block; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff;
+  font: inherit; cursor: pointer; }
+.corr-banner { margin: 10px auto 0; max-width: 90%; padding: 8px 12px; border-radius: 10px;
+  background: #fff4e5; color: #7a3b10; font-size: 13px; text-align: center; }
+.corr-banner.hidden { display: none; }
+.toast-warn { position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  background: #fff4e5; border: 1px solid #e8743b; color: #7a3b10;
+  padding: 12px 18px; border-radius: 12px; z-index: 200; max-width: 90%; }

@@ -475,7 +475,6 @@ function paymentRow(item) {
   amt.className = 'item-amount ' + (item.amount < 0 ? 'neg' : 'pos');
   amt.textContent = signed(item.amount);
 
-  main.appendChild(groupButton('payments', item));
   li.append(paidCheck('payments', item), main, amt, itemActions('payments', item));
   return li;
 }
@@ -548,30 +547,10 @@ function normText(s) {
     .toLowerCase().trim();
 }
 
-// المجموعة اليدوية فقط: البند بدون مجموعة يطلع لحاله (ما في تخمين)
+// التجميع تلقائي من اسم البند (الكود في آخر الملف)
 function itemGroupKey(item) {
-  const g = String(item.group || '').trim();
-  return g ? { key: 'm:' + normText(g), title: g } : null;
-}
-
-// زر 📁 لتغيير مجموعة البند (فاضي = يرجع بند لحاله)
-function groupButton(type, item) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'grp-btn';
-  b.textContent = '📁';
-  b.title = 'تغيير المجموعة';
-  b.addEventListener('click', e => {
-    e.stopPropagation();
-    const val = prompt('اسم المجموعة (اتركه فاضي عشان البند يطلع لحاله):', item.group || '');
-    if (val === null) return;
-    const before = { ...item };
-    item.group = val.trim();
-    saveData();
-    sendEdit(type, before, item);
-    render();
-  });
-  return b;
+  const name = autoGroupName(item.label);
+  return { key: 'a:' + name, title: name };
 }
 
 // قائمة الاقتراحات: كل المجموعات الموجودة (للفورم)
@@ -586,21 +565,6 @@ function fillGroupList() {
     .map(x => String(x.group || '').trim()).filter(Boolean))].sort();
   dl.innerHTML = names.map(n => `<option value="${n.replace(/"/g, '&quot;')}"></option>`).join('');
 }
-
-// حقل "المجموعة" داخل فورمي المدفوعات والقصص
-(function ensureGroupFields() {
-  ['payments', 'stories'].forEach(type => {
-    const form = document.querySelector(`.add-form[data-type="${type}"]`);
-    if (!form || form.querySelector('[name="group"]')) return;
-    const inp = document.createElement('input');
-    inp.name = 'group';
-    inp.type = 'text';
-    inp.placeholder = 'المجموعة (اختياري)';
-    inp.setAttribute('list', 'groupsList');
-    const lbl = form.querySelector('[name="label"]');
-    if (lbl) lbl.after(inp); else form.appendChild(inp);
-  });
-})();
 
 // فلتر الشهر والأسبوع لكل قسم (المدفوعات، القصص)
 const filterState = {
@@ -787,7 +751,6 @@ function storyRow(item) {
     render();
   });
   meta.appendChild(bal);
-  meta.appendChild(groupButton('stories', item));
   body.append(name, meta);
 
   li.append(check, body, itemActions('stories', item));
@@ -920,6 +883,7 @@ function render() {
   const c = calc();
   renderTotals(c);
   updateResetUI();
+  renderCorrBanner();
   window.mosahatiLast = c;
   document.dispatchEvent(new CustomEvent('mosahati:update', { detail: c }));
 }
@@ -1139,3 +1103,73 @@ function setupSync() {
 /* ---------- البداية ---------- */
 render();
 setupSync();
+
+/* ---------- التجميع التلقائي حسب الكلمات ---------- */
+function groupRules() {
+  return [
+    { name: 'غذائيات', words: ['خبز','فلافل','خيار','حليب','لحمة','دجاج','بيض','خضار','فواكه',
+      'سوبرماركت','اكل','مطعم','شيبس','قهوة','كافيه','غالون','طعام','بندورة','بطاطا',
+      'ساندويش','شاورما','بيتزا','عصير','سكر','رز','مكرونة','زيت','جبنة','لبنة'] },
+    { name: 'سكن', words: ['أجار','ايجار','كهربا','كهرباء','مي','انترنت','غاز','صيانة بيت','شقة'] },
+    { name: 'مواصلات', words: ['بنزين','مازوت','تاكسي','اوبر','سيارة','موقف','ميكانيك'] },
+    { name: 'اشتراكات', words: ['نتفلكس','سبوتيفاي','اشتراك','شحن','خلوي','موبايل'] },
+    { name: 'صحة', words: ['دوا','صيدلية','طبيب','مستشفى','تحليل','عيادة','فيتامين'] },
+    { name: 'أقساط وديون', words: ['قسط','قرض','دين','سلفة','بنك'] },
+    { name: 'ترفيه', words: ['سينما','عشاء','خروجة','نادي','رحلة','هدية'] }
+  ];
+}
+
+function autoGroupName(label) {
+  const text = normText(label).replace(/[\u064B-\u0652]/g, '');
+  const tokens = text.split(/[\s,.\-\/()]+/).filter(Boolean);
+  for (const rule of groupRules()) {
+    const hit = rule.words.some(w => {
+      const k = normText(w);
+      if (k.includes(' ')) return text.includes(k);
+      return tokens.some(t => t === k || (k.length > 3 && t.startsWith(k)));
+    });
+    if (hit) return rule.name;
+  }
+  return 'أخرى';
+}
+
+/* ---------- تصحيح الرصيد ---------- */
+function showCorrNotice(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast-warn';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
+function renderCorrBanner() {
+  const el = document.getElementById('corrBanner');
+  if (!el) return;
+  const list = data.income.filter(x => String(x.label || '').startsWith('⚠️ تصحيح'));
+  if (!list.length) { el.classList.add('hidden'); el.textContent = ''; return; }
+  const net = round2(list.reduce((s, x) => s + Number(x.amount || 0), 0));
+  el.textContent = `⚠️ فيه ${list.length} تصحيح مسجل على الرصيد (صافيه ${signed(net)})`;
+  el.classList.remove('hidden');
+}
+
+(function setupCorrections() {
+  const btn = document.getElementById('adjBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const raw = prompt('المبلغ (+ للإضافة، - للنقصان):');
+    if (raw === null) return;
+    const amount = parseFloat(raw.replace(/,/g, '').replace(/[−–]/g, '-'));
+    if (!amount || isNaN(amount)) { alert('اكتب مبلغ صحيح'); return; }
+    const reason = (prompt('السبب (اختياري):', 'تصحيح خطأ بالبرنامج') || '').trim()
+      || 'تصحيح خطأ بالبرنامج';
+    const item = {
+      id: newId(), label: '⚠️ تصحيح: ' + reason,
+      amount: round2(amount), done: false, date: todayISO()
+    };
+    data.income.push(item);
+    saveData();
+    sendToSheet('income', item);
+    render();
+    showCorrNotice(`انتبه: ${amount > 0 ? 'أضفت' : 'نقصت'} ${fmt(amount)} كتصحيح على الرصيد. التعديل محفوظ بالسجل.`);
+  });
+})();
