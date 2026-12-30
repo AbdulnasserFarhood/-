@@ -87,7 +87,9 @@ const slim = x => ({
   amount: x.amount,
   done: !!x.done,
   priority: x.priority || '',
-  date: x.date || ''
+  date: x.date || '',
+  ...(x.onBalance !== undefined ? { onBalance: !!x.onBalance } : {}),
+  ...(x.group !== undefined ? { group: String(x.group || '').trim() } : {})
 });
 
 function sendToSheet(type, item) {
@@ -198,7 +200,9 @@ function calc() {
     .reduce((s, x) => s + Math.abs(Number(x.amount)), 0));
   const savings = net(inRange(data.savings));   // للعرض بس
   // المدخرات ما تدخل بالناتج أبداً
-  const spendable = round2(income - payments - repaid);
+  const storiesOnBal = round2(inRange(data.stories.filter(x => x.onBalance))
+    .reduce((s, x) => s + Number(x.amount || 0), 0));
+  const spendable = round2(income - payments - repaid - storiesOnBal);
   const stories = round2(data.stories
     .filter(x => !x.done)
     .reduce((s, x) => s + Number(x.amount || 0), 0));
@@ -258,7 +262,9 @@ document.querySelectorAll('.add-form').forEach(form => {
     if (type === 'stories') {
       const cost = parseFloat(form.querySelector('[name="cost"]').value) || 0;
       const priority = form.querySelector('[name="priority"]').value;
-      item = { id: newId(), label, amount: round2(Math.abs(cost)), done: false, priority, date };
+      const balEl = form.querySelector('[name="onBalance"]');
+      item = { id: newId(), label, amount: round2(Math.abs(cost)), done: false, priority, date,
+               onBalance: !!balEl && balEl.value === 'yes' };
       data.stories.push(item);
     } else {
       const raw = parseFloat(form.querySelector('[name="amount"]').value);
@@ -269,6 +275,10 @@ document.querySelectorAll('.add-form').forEach(form => {
       data[type].push(item);
     }
 
+    if (type === 'payments' || type === 'stories') {
+      const gEl = form.querySelector('[name="group"]');
+      item.group = gEl ? gEl.value.trim() : '';
+    }
     saveData();
     sendToSheet(type, item);
 
@@ -345,7 +355,12 @@ function renderFinance(type) {
   ul.innerHTML = '';
 
   if (type === 'payments') {
-    renderPaymentGroups(ul);
+    ensureFilterBar('payments');
+    fillFilter('payments', data.payments);
+    const shown = data.payments.filter(x => matchesFilter('payments', x));
+    renderPaymentGroups(ul, shown);
+    const tot = document.getElementById('paymentsTotal');
+    if (tot) tot.textContent = `المجموع: ${signed(net(shown))} · ${shown.length} بند`;
     if (empty) empty.classList.toggle('hidden', data.payments.length > 0);
     return;
   }
@@ -460,6 +475,7 @@ function paymentRow(item) {
   amt.className = 'item-amount ' + (item.amount < 0 ? 'neg' : 'pos');
   amt.textContent = signed(item.amount);
 
+  main.appendChild(groupButton('payments', item));
   li.append(paidCheck('payments', item), main, amt, itemActions('payments', item));
   return li;
 }
@@ -468,22 +484,16 @@ function renderPaymentRow(item) {
   return isEditing('payments', item.id) ? financeEditRow('payments', item) : paymentRow(item);
 }
 
-function renderPaymentGroups(ul) {
+function renderPaymentGroups(ul, list) {
   const map = new Map();
-  data.payments.forEach(item => {
-    const name = normPayName(item.label);
-    const key = name.toLowerCase();
-    if (!map.has(key)) map.set(key, { name, items: [] });
-    map.get(key).items.push(item);
+  list.forEach(item => {
+    const gi = itemGroupKey(item);
+    if (!gi) { ul.appendChild(renderPaymentRow(item)); return; }
+    if (!map.has(gi.key)) map.set(gi.key, { name: gi.title, items: [] });
+    map.get(gi.key).items.push(item);
   });
 
   map.forEach((g, key) => {
-    // بند وحيد: يبقى عادي بدون مجموعة
-    if (g.items.length === 1) {
-      ul.appendChild(renderPaymentRow(g.items[0]));
-      return;
-    }
-
     const det = document.createElement('details');
     det.className = 'res-acc pay-group';
     det.open = openPayGroups.has(key);
@@ -519,82 +529,147 @@ function renderPaymentGroups(ul) {
   });
 }
 
-/* ---------- عرض المهام ---------- */
 const PRIO_ORDER = { 'عالية': 0, 'متوسطة': 1, 'منخفضة': 2 };
 
 /* ---------- القصص: تجميع + فلترة ---------- */
-const storyFilter = { month: '', week: '' };
 const RESET_KEY = 'mezan-reset-date';
 
 // مفتاح التجميع: أول كلمة بالاسم، بدون أرقام، و"بنزين سيارة" و"بنزين" يتجمعوا
-function storyKey(label) {
-  return String(label)
-    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
-    .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-    .replace(/[0-9]+/g, ' ')
-    .replace(/[^\u0600-\u06FFa-zA-Z\s]/g, ' ')
-    .trim().toLowerCase().split(/\s+/)[0] || 'أخرى';
-}
-function storyTitle(label) {
-  const w = String(label).replace(/[٠-٩0-9]+/g, ' ').trim().split(/\s+/)[0];
-  return w || 'أخرى';
-}
 const monthOf = iso => (iso ? iso.slice(0, 7) : '');
 const weekOf = iso => (iso ? String(Math.ceil(Number(iso.slice(8, 10)) / 7)) : '');
 const storySort = (a, b) =>
   Number(a.done) - Number(b.done) || (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1);
 
-function storyMatches(s) {
-  if (storyFilter.month && monthOf(s.date) !== storyFilter.month) return false;
-  if (storyFilter.week && weekOf(s.date) !== storyFilter.week) return false;
+// تطبيع للبحث والتجميع: يوحّد الهمزات والتاء المربوطة ويشيل الأرقام بالعربي
+function normText(s) {
+  return String(s)
+    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .toLowerCase().trim();
+}
+
+// المجموعة اليدوية فقط: البند بدون مجموعة يطلع لحاله (ما في تخمين)
+function itemGroupKey(item) {
+  const g = String(item.group || '').trim();
+  return g ? { key: 'm:' + normText(g), title: g } : null;
+}
+
+// زر 📁 لتغيير مجموعة البند (فاضي = يرجع بند لحاله)
+function groupButton(type, item) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'grp-btn';
+  b.textContent = '📁';
+  b.title = 'تغيير المجموعة';
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    const val = prompt('اسم المجموعة (اتركه فاضي عشان البند يطلع لحاله):', item.group || '');
+    if (val === null) return;
+    const before = { ...item };
+    item.group = val.trim();
+    saveData();
+    sendEdit(type, before, item);
+    render();
+  });
+  return b;
+}
+
+// قائمة الاقتراحات: كل المجموعات الموجودة (للفورم)
+function fillGroupList() {
+  let dl = document.getElementById('groupsList');
+  if (!dl) {
+    dl = document.createElement('datalist');
+    dl.id = 'groupsList';
+    document.body.appendChild(dl);
+  }
+  const names = [...new Set([...data.payments, ...data.stories]
+    .map(x => String(x.group || '').trim()).filter(Boolean))].sort();
+  dl.innerHTML = names.map(n => `<option value="${n.replace(/"/g, '&quot;')}"></option>`).join('');
+}
+
+// حقل "المجموعة" داخل فورمي المدفوعات والقصص
+(function ensureGroupFields() {
+  ['payments', 'stories'].forEach(type => {
+    const form = document.querySelector(`.add-form[data-type="${type}"]`);
+    if (!form || form.querySelector('[name="group"]')) return;
+    const inp = document.createElement('input');
+    inp.name = 'group';
+    inp.type = 'text';
+    inp.placeholder = 'المجموعة (اختياري)';
+    inp.setAttribute('list', 'groupsList');
+    const lbl = form.querySelector('[name="label"]');
+    if (lbl) lbl.after(inp); else form.appendChild(inp);
+  });
+})();
+
+// فلتر الشهر والأسبوع لكل قسم (المدفوعات، القصص)
+const filterState = {
+  payments: { month: '', week: '' },
+  stories: { month: '', week: '' }
+};
+
+function matchesFilter(kind, item) {
+  const f = filterState[kind];
+  if (f.month && monthOf(item.date) !== f.month) return false;
+  if (f.week && weekOf(item.date) !== f.week) return false;
   return true;
 }
 
-function ensureStoryFilterBar() {
-  const ul = document.querySelector('[data-list="stories"]');
-  if (!ul || document.getElementById('storyMonth')) return;
+function ensureFilterBar(kind) {
+  const ul = document.querySelector(`[data-list="${kind}"]`);
+  if (!ul || document.getElementById(kind + 'Month')) return;
   const bar = document.createElement('div');
   bar.className = 'story-filter';
-  bar.innerHTML = '<select id="storyMonth" aria-label="الشهر"></select>' +
-                  '<select id="storyWeek" aria-label="الأسبوع"></select>';
+  bar.innerHTML =
+    `<select id="${kind}Month" aria-label="الشهر"></select>` +
+    `<select id="${kind}Week" aria-label="الأسبوع"></select>` +
+    (kind === 'payments' ? `<span class="flt-total" id="paymentsTotal"></span>` : '');
   ul.parentNode.insertBefore(bar, ul);
-  document.getElementById('storyMonth').addEventListener('change', e => {
-    storyFilter.month = e.target.value;
-    storyFilter.week = '';
-    renderStories();
+  document.getElementById(kind + 'Month').addEventListener('change', e => {
+    filterState[kind].month = e.target.value;
+    filterState[kind].week = '';
+    render();
   });
-  document.getElementById('storyWeek').addEventListener('change', e => {
-    storyFilter.week = e.target.value;
-    renderStories();
+  document.getElementById(kind + 'Week').addEventListener('change', e => {
+    filterState[kind].week = e.target.value;
+    render();
   });
 }
 
-function fillStoryFilter() {
-  const mSel = document.getElementById('storyMonth');
-  const wSel = document.getElementById('storyWeek');
+function fillFilter(kind, items) {
+  const f = filterState[kind];
+  const mSel = document.getElementById(kind + 'Month');
+  const wSel = document.getElementById(kind + 'Week');
   if (!mSel || !wSel) return;
 
-  const months = [...new Set(data.stories.map(s => monthOf(s.date)).filter(Boolean))].sort().reverse();
-  if (storyFilter.month && !months.includes(storyFilter.month)) {
-    storyFilter.month = '';
-    storyFilter.week = '';
-  }
+  const months = [...new Set(items.map(x => monthOf(x.date)).filter(Boolean))].sort().reverse();
+  if (f.month && !months.includes(f.month)) { f.month = ''; f.week = ''; }
   mSel.innerHTML = '<option value="">كل الشهور</option>' +
     months.map(m => `<option value="${m}">${m}</option>`).join('');
-  mSel.value = storyFilter.month;
+  mSel.value = f.month;
 
-  const weeks = storyFilter.month
-    ? [...new Set(data.stories
-        .filter(s => monthOf(s.date) === storyFilter.month)
-        .map(s => weekOf(s.date))
-        .filter(Boolean))].sort()
+  const weeks = f.month
+    ? [...new Set(items.filter(x => monthOf(x.date) === f.month)
+        .map(x => weekOf(x.date)).filter(Boolean))].sort()
     : [];
-  if (storyFilter.week && !weeks.includes(storyFilter.week)) storyFilter.week = '';
+  if (f.week && !weeks.includes(f.week)) f.week = '';
   wSel.innerHTML = '<option value="">كل الأسابيع</option>' +
     weeks.map(w => `<option value="${w}">الأسبوع ${w}</option>`).join('');
-  wSel.value = storyFilter.week;
-  wSel.disabled = !storyFilter.month;
+  wSel.value = f.week;
+  wSel.disabled = !f.month;
 }
+
+// حقل "على الناتج؟" داخل فورم القصص
+(function ensureStoryBalanceField() {
+  const form = document.querySelector('.add-form[data-type="stories"]');
+  if (!form || form.querySelector('[name="onBalance"]')) return;
+  const sel = document.createElement('select');
+  sel.name = 'onBalance';
+  sel.title = 'تنخصم من الناتج العام؟';
+  sel.innerHTML = '<option value="no">خارج الناتج</option><option value="yes">على الناتج</option>';
+  const pr = form.querySelector('[name="priority"]');
+  if (pr) pr.after(sel); else form.appendChild(sel);
+})();
 
 (function ensureStoryStyle() {
   const st = document.createElement('style');
@@ -612,6 +687,13 @@ function fillStoryFilter() {
     .story-group-head { font-weight: 800; color: #102820; padding: 4px 6px 8px; }
     .story-group-items { list-style: none; padding: 0; margin: 0; }
     .story-group-items > li { margin-bottom: 6px; }
+    .bal-toggle {
+      font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px;
+      border: 1px solid #cfe5da; background: #fff; color: #1b5e7e; cursor: pointer;
+    }
+    .bal-toggle.on { background: #1b5e7e; color: #fff; border-color: #1b5e7e; }
+    .flt-total { font-weight: 700; color: #102820; align-self: center; white-space: nowrap; }
+    .grp-btn { border: none; background: transparent; cursor: pointer; font-size: 14px; padding: 2px 4px; }
   `;
   document.head.appendChild(st);
 })();
@@ -619,15 +701,15 @@ function fillStoryFilter() {
 function renderStories() {
   const ul = document.querySelector('[data-list="stories"]');
   const empty = document.querySelector('[data-empty="stories"]');
-  ensureStoryFilterBar();
-  fillStoryFilter();
+  ensureFilterBar('stories');
+  fillFilter('stories', data.stories);
   ul.innerHTML = '';
 
   const groups = new Map();
-  data.stories.filter(storyMatches).forEach(item => {
-    const key = storyKey(item.label);
-    if (!groups.has(key)) groups.set(key, { title: storyTitle(item.label), items: [] });
-    groups.get(key).items.push(item);
+  data.stories.filter(x => matchesFilter('stories', x)).forEach(item => {
+    const g = itemGroupKey(item) || { key: 'solo:' + item.id, title: item.label };
+    if (!groups.has(g.key)) groups.set(g.key, { title: g.title, items: [] });
+    groups.get(g.key).items.push(item);
   });
 
   groups.forEach(g => {
@@ -693,6 +775,19 @@ function storyRow(item) {
     d.textContent = fmtDate(item.date);
     meta.appendChild(d);
   }
+  const bal = document.createElement('button');
+  bal.className = 'bal-toggle' + (item.onBalance ? ' on' : '');
+  bal.textContent = item.onBalance ? '⚖ على الناتج' : '⚖ خارج الناتج';
+  bal.title = 'تنخصم من الناتج العام؟';
+  bal.addEventListener('click', () => {
+    const before = { ...item };
+    item.onBalance = !item.onBalance;
+    saveData();
+    sendEdit('stories', before, item);
+    render();
+  });
+  meta.appendChild(bal);
+  meta.appendChild(groupButton('stories', item));
   body.append(name, meta);
 
   li.append(check, body, itemActions('stories', item));
@@ -819,6 +914,7 @@ function renderTotals(c) {
 /* ---------- الرسم ---------- */
 function render() {
   fillDates();
+  fillGroupList();
   FINANCE.forEach(renderFinance);
   renderStories();
   const c = calc();
@@ -954,7 +1050,9 @@ function normalizeFromSheet(d) {
     amount: Number(x.amount) || 0,
     done: !!x.done,
     priority: x.priority || 'متوسطة',
-    date: x.date || ''
+    date: x.date || '',
+    onBalance: !!x.onBalance,
+    group: x.group || ''
   }));
   return {
     income: withIds(d.income, 'inc'),
