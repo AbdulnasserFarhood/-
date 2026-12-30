@@ -188,14 +188,17 @@ function fillDates() {
    - المدخرات: بتنخصم من الرصيد المتاح، وما بتتأثر بأي شي تاني.
 */
 function calc() {
-  const income = net(data.income);
-  const payments = net(data.payments);
-  const owed = net(data.debts);
-  const repaid = round2(data.debts
+  const rd = resetDate();
+  const inRange = arr => arr.filter(x => !rd || !x.date || x.date >= rd);
+  const income = net(inRange(data.income));
+  const payments = net(inRange(data.payments));
+  const owed = net(inRange(data.debts));
+  const repaid = round2(inRange(data.debts)
     .filter(x => Number(x.amount) < 0)
     .reduce((s, x) => s + Math.abs(Number(x.amount)), 0));
-  const savings = net(data.savings);
-  const spendable = round2(income - payments - repaid - savings);
+  const savings = net(inRange(data.savings));   // للعرض بس
+  // المدخرات ما تدخل بالناتج أبداً
+  const spendable = round2(income - payments - repaid);
   const stories = round2(data.stories
     .filter(x => !x.done)
     .reduce((s, x) => s + Number(x.amount || 0), 0));
@@ -519,67 +522,207 @@ function renderPaymentGroups(ul) {
 /* ---------- عرض المهام ---------- */
 const PRIO_ORDER = { 'عالية': 0, 'متوسطة': 1, 'منخفضة': 2 };
 
+/* ---------- القصص: تجميع + فلترة ---------- */
+const storyFilter = { month: '', week: '' };
+const RESET_KEY = 'mezan-reset-date';
+
+// مفتاح التجميع: أول كلمة بالاسم، بدون أرقام، و"بنزين سيارة" و"بنزين" يتجمعوا
+function storyKey(label) {
+  return String(label)
+    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[0-9]+/g, ' ')
+    .replace(/[^\u0600-\u06FFa-zA-Z\s]/g, ' ')
+    .trim().toLowerCase().split(/\s+/)[0] || 'أخرى';
+}
+function storyTitle(label) {
+  const w = String(label).replace(/[٠-٩0-9]+/g, ' ').trim().split(/\s+/)[0];
+  return w || 'أخرى';
+}
+const monthOf = iso => (iso ? iso.slice(0, 7) : '');
+const weekOf = iso => (iso ? String(Math.ceil(Number(iso.slice(8, 10)) / 7)) : '');
+const storySort = (a, b) =>
+  Number(a.done) - Number(b.done) || (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1);
+
+function storyMatches(s) {
+  if (storyFilter.month && monthOf(s.date) !== storyFilter.month) return false;
+  if (storyFilter.week && weekOf(s.date) !== storyFilter.week) return false;
+  return true;
+}
+
+function ensureStoryFilterBar() {
+  const ul = document.querySelector('[data-list="stories"]');
+  if (!ul || document.getElementById('storyMonth')) return;
+  const bar = document.createElement('div');
+  bar.className = 'story-filter';
+  bar.innerHTML = '<select id="storyMonth" aria-label="الشهر"></select>' +
+                  '<select id="storyWeek" aria-label="الأسبوع"></select>';
+  ul.parentNode.insertBefore(bar, ul);
+  document.getElementById('storyMonth').addEventListener('change', e => {
+    storyFilter.month = e.target.value;
+    storyFilter.week = '';
+    renderStories();
+  });
+  document.getElementById('storyWeek').addEventListener('change', e => {
+    storyFilter.week = e.target.value;
+    renderStories();
+  });
+}
+
+function fillStoryFilter() {
+  const mSel = document.getElementById('storyMonth');
+  const wSel = document.getElementById('storyWeek');
+  if (!mSel || !wSel) return;
+
+  const months = [...new Set(data.stories.map(s => monthOf(s.date)).filter(Boolean))].sort().reverse();
+  if (storyFilter.month && !months.includes(storyFilter.month)) {
+    storyFilter.month = '';
+    storyFilter.week = '';
+  }
+  mSel.innerHTML = '<option value="">كل الشهور</option>' +
+    months.map(m => `<option value="${m}">${m}</option>`).join('');
+  mSel.value = storyFilter.month;
+
+  const weeks = storyFilter.month
+    ? [...new Set(data.stories
+        .filter(s => monthOf(s.date) === storyFilter.month)
+        .map(s => weekOf(s.date))
+        .filter(Boolean))].sort()
+    : [];
+  if (storyFilter.week && !weeks.includes(storyFilter.week)) storyFilter.week = '';
+  wSel.innerHTML = '<option value="">كل الأسابيع</option>' +
+    weeks.map(w => `<option value="${w}">الأسبوع ${w}</option>`).join('');
+  wSel.value = storyFilter.week;
+  wSel.disabled = !storyFilter.month;
+}
+
+(function ensureStoryStyle() {
+  const st = document.createElement('style');
+  st.textContent = `
+    .story-filter { display: flex; gap: 8px; margin: 8px 0 12px; }
+    .story-filter select {
+      flex: 1; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid #cfe5da; background: #fff; font: inherit;
+    }
+    .story-filter select:disabled { opacity: .5; }
+    .story-group {
+      list-style: none; background: #fff; border: 1px solid #cfe5da;
+      border-radius: 14px; padding: 10px; margin-bottom: 12px;
+    }
+    .story-group-head { font-weight: 800; color: #102820; padding: 4px 6px 8px; }
+    .story-group-items { list-style: none; padding: 0; margin: 0; }
+    .story-group-items > li { margin-bottom: 6px; }
+  `;
+  document.head.appendChild(st);
+})();
+
 function renderStories() {
   const ul = document.querySelector('[data-list="stories"]');
   const empty = document.querySelector('[data-empty="stories"]');
+  ensureStoryFilterBar();
+  fillStoryFilter();
   ul.innerHTML = '';
 
-  const sorted = [...data.stories].sort((a, b) =>
-    Number(a.done) - Number(b.done) || (PRIO_ORDER[a.priority] ?? 1) - (PRIO_ORDER[b.priority] ?? 1)
-  );
+  const groups = new Map();
+  data.stories.filter(storyMatches).forEach(item => {
+    const key = storyKey(item.label);
+    if (!groups.has(key)) groups.set(key, { title: storyTitle(item.label), items: [] });
+    groups.get(key).items.push(item);
+  });
 
-  sorted.forEach(item => {
-    if (isEditing('stories', item.id)) {
-      ul.appendChild(storyEditRow(item));
-      return;
-    }
+  groups.forEach(g => {
+    g.items.sort(storySort);
+    const card = document.createElement('li');
+    card.className = 'story-group';
 
-    const li = document.createElement('li');
-    li.className = 'item task' + (item.done ? ' is-done' : '');
+    const head = document.createElement('div');
+    head.className = 'story-group-head';
+    const done = g.items.filter(x => x.done).length;
+    head.textContent = `${g.title} · ${done} من ${g.items.length} منجزة`;
 
-    const check = document.createElement('button');
-    check.className = 'check' + (item.done ? ' on' : '');
-    check.textContent = '✓';
-    check.title = item.done ? 'إلغاء الإنجاز' : 'تم';
-    check.addEventListener('click', () => {
-      const before = { ...item };
-      item.done = !item.done;
-      saveData();
-      if (item.done) celebrate('أنجزت المهمة! 🎉');
-      sendEdit('stories', before, item);
-      render();
+    const inner = document.createElement('ul');
+    inner.className = 'story-group-items';
+    g.items.forEach(item => {
+      inner.appendChild(isEditing('stories', item.id) ? storyEditRow(item) : storyRow(item));
     });
 
-    const body = document.createElement('div');
-    body.style.flex = '1';
-
-    const name = document.createElement('div');
-    name.className = 'item-name';
-    name.textContent = item.label;
-
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    const prio = document.createElement('span');
-    prio.className = 'prio prio-' + (item.priority || 'متوسطة');
-    prio.textContent = item.priority || 'متوسطة';
-    meta.appendChild(prio);
-    if (item.amount > 0) {
-      const cost = document.createElement('span');
-      cost.textContent = 'الكلفة: ' + fmt(item.amount);
-      meta.appendChild(cost);
-    }
-    if (item.date) {
-      const d = document.createElement('span');
-      d.textContent = fmtDate(item.date);
-      meta.appendChild(d);
-    }
-    body.append(name, meta);
-
-    li.append(check, body, itemActions('stories', item));
-    ul.appendChild(li);
+    card.append(head, inner);
+    ul.appendChild(card);
   });
 
   empty.classList.toggle('hidden', data.stories.length > 0);
+}
+
+function storyRow(item) {
+  const li = document.createElement('li');
+  li.className = 'item task' + (item.done ? ' is-done' : '');
+
+  const check = document.createElement('button');
+  check.className = 'check' + (item.done ? ' on' : '');
+  check.textContent = '✓';
+  check.title = item.done ? 'إلغاء الإنجاز' : 'تم';
+  check.addEventListener('click', () => {
+    const before = { ...item };
+    item.done = !item.done;
+    saveData();
+    if (item.done) celebrate('أنجزت المهمة! 🎉');
+    sendEdit('stories', before, item);
+    render();
+  });
+
+  const body = document.createElement('div');
+  body.style.flex = '1';
+
+  const name = document.createElement('div');
+  name.className = 'item-name';
+  name.textContent = item.label;
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const prio = document.createElement('span');
+  prio.className = 'prio prio-' + (item.priority || 'متوسطة');
+  prio.textContent = item.priority || 'متوسطة';
+  meta.appendChild(prio);
+  if (item.amount > 0) {
+    const cost = document.createElement('span');
+    cost.textContent = 'الكلفة: ' + fmt(item.amount);
+    meta.appendChild(cost);
+  }
+  if (item.date) {
+    const d = document.createElement('span');
+    d.textContent = fmtDate(item.date);
+    meta.appendChild(d);
+  }
+  body.append(name, meta);
+
+  li.append(check, body, itemActions('stories', item));
+  return li;
+}
+
+/* ---------- تصفير الناتج (بدون حذف أي داتا) ---------- */
+function resetDate() {
+  return localStorage.getItem(RESET_KEY) || '';
+}
+function updateResetUI() {
+  const anchor = document.querySelector('[data-summary="balance"]');
+  if (!anchor) return;
+  let btn = document.getElementById('resetBtn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'resetBtn';
+    btn.className = 'btn-ghost';
+    btn.addEventListener('click', () => {
+      if (resetDate()) {
+        localStorage.removeItem(RESET_KEY);
+      } else {
+        if (!confirm('تصفير الناتج: ما بيتحذف أي شي، بس الناتج بيبدأ من اليوم. تأكيد؟')) return;
+        localStorage.setItem(RESET_KEY, todayISO());
+      }
+      render();
+    });
+    (anchor.closest('.panel') || anchor.parentElement).appendChild(btn);
+  }
+  btn.textContent = resetDate() ? '↩ إلغاء التصفير' : '⟲ تصفير الناتج';
 }
 
 function storyEditRow(item) {
@@ -680,6 +823,7 @@ function render() {
   renderStories();
   const c = calc();
   renderTotals(c);
+  updateResetUI();
   window.mosahatiLast = c;
   document.dispatchEvent(new CustomEvent('mosahati:update', { detail: c }));
 }
@@ -865,10 +1009,13 @@ async function pullFromSheet(manual) {
 
     const d = j.data;
     // أول مرة: المدخرات المحلية (قبل ما تصير بالجدول) ما تضيع
-    if ((!d.savings || !d.savings.length) && data.savings.length) {
+    // الترحيل يصير مرة وحدة بس (أول مزامنة ناجحة)، عشان ما يرجع يضيف مدخرات انحذفت من الجدول
+    const MIGRATED = 'mezan-savings-migrated';
+    if (!localStorage.getItem(MIGRATED) && (!d.savings || !d.savings.length) && data.savings.length) {
       data.savings.forEach(s => sendToSheet('savings', s));
       d.savings = data.savings;
     }
+    localStorage.setItem(MIGRATED, '1');
 
     editing = null;
     data = normalizeFromSheet(d);
